@@ -158,6 +158,8 @@ export const TAB_VIEWER_COUNT = 'czp-tab-viewer-count';
 
 // 통나무(파워) 자동 수집
 export const POWER_COLLECT_ENABLE = 'czp-power-collect';
+// 자동 통나무 수집 탭 리더 정보 (사용자 설정 아님, 다중 탭 중복 수집 방지)
+export const POWER_COLLECT_LEADER = 'czp-power-collect-leader';
 
 // 광고 차단 (public/ad-skip.js, MAIN world fetch/XHR 후킹)
 export const AD_SKIP_ENABLE = 'czp-ad-skip';
