@@ -29,3 +29,14 @@ dist.zip
 local/
 *.local
 .claude/settings.local.json
+# 비밀 정보 (절대 커밋 금지)
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# 로컬 참고자료 (기존 올인원 빌드 등) — Git에 올리지 않음
+reference/
+tmp/
+.cache/
