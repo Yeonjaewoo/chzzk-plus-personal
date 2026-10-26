@@ -3,6 +3,7 @@ import { editVideoPage } from './page/video';
 import { editGlobalPage } from './page/global';
 
 import { LAYOUT_WRAP } from './constants/class';
+import { CONTENT_READY_MESSAGE } from './constants/update';
 import { editLiveListPage } from './page/lives';
 import { editCategoryPage } from './page/category';
 import { waitingElement } from './utils/dom';
@@ -41,6 +42,24 @@ const applyPageEdits = () => {
   editLiveListPage();
   editCategoryPage();
   editVideoPage();
+};
+
+/**
+ * 새 빌드가 적용된 뒤 사용자가 치지직 탭을 새로고침하면 실행 중인 확장의
+ * 업데이트 배지를 지운다. 서비스 워커가 재시작 중이면 한 번 더 시도한다.
+ */
+const notifyContentReady = () => {
+  try {
+    chrome.runtime.sendMessage({ type: CONTENT_READY_MESSAGE }, () => {
+      try {
+        void chrome.runtime.lastError;
+      } catch {
+        // 확장 컨텍스트가 이미 무효화된 경우
+      }
+    });
+  } catch {
+    // 자동 업데이트 직후에는 컨텍스트가 사라져 있을 수 있다.
+  }
 };
 
 /**
@@ -202,6 +221,8 @@ function installChildStyleObserver($layout: HTMLElement) {
   initChatEmojiSearch();
   installRouteChangeObserver();
   installDocumentLayoutObserver();
+  notifyContentReady();
+  window.setTimeout(notifyContentReady, 2000);
 
   const $layout = await waitingElement(`#${LAYOUT_WRAP}`, 30000);
   if (!$layout) return;

@@ -1,7 +1,7 @@
 {
   "name": "치즈 플러스 (Cheese Plus)",
   "description": "치지직 올인원 확장 기능 도우미",
-  "version": "2.0.9",
+  "version": "2.1.0",
   "manifest_version": 3,
   "icons": {
     "16": "icon16.png",
@@ -9,7 +9,7 @@
     "64": "icon64.png",
     "128": "icon128.png"
   },
-  "permissions": ["storage"],
+  "permissions": ["storage", "alarms"],
   "content_scripts": [
     {
       "matches": ["*://chzzk.naver.com/*"],

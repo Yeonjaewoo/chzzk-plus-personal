@@ -1,6 +1,5 @@
 import './App.css';
-import { useRef } from 'react';
-import packageJson from '../package.json';
+import { useEffect, useRef, useState } from 'react';
 
 import { Select } from './components/input/Select/Select';
 import Checkbox from './components/input/Checkbox/Checkbox';
@@ -73,6 +72,8 @@ import {
   VIDEO_SATURATION,
   VIDEO_SHARPNESS,
 } from './constants/storage';
+import { UPDATE_CHECK_MESSAGE, type UpdateStatus } from './constants/update';
+import { BUILD_INFO } from './utils/buildInfo';
 
 const NAV_ITEMS: SettingsNavItem[] = [
   { id: 'section-sidebar', label: '사이드바' },
@@ -110,10 +111,30 @@ const NEEDS_RELOAD_KEYS: string[] = [
   PREFERRED_QUALITY,
 ];
 
-const APP_VERSION = packageJson.version;
+const APP_VERSION = BUILD_INFO.version;
+const SHORT_COMMIT = BUILD_INFO.commit.slice(0, 7);
 
 function App() {
   const scrollContainerRef = useRef<HTMLDivElement>(null);
+  const [updateStatus, setUpdateStatus] = useState<UpdateStatus | null>(null);
+
+  useEffect(() => {
+    let alive = true;
+
+    try {
+      chrome.runtime.sendMessage({ type: UPDATE_CHECK_MESSAGE }, (response: UpdateStatus | undefined) => {
+        const error = chrome.runtime.lastError;
+        if (!alive || error || !response) return;
+        setUpdateStatus(response);
+      });
+    } catch {
+      // 자동 업데이트로 확장 컨텍스트가 사라지는 중일 수 있다.
+    }
+
+    return () => {
+      alive = false;
+    };
+  }, []);
 
   const resetLayoutCustom = () => {
     // 저장값 삭제 → 우리 CSS 미주입 → 사이트 기본값 그대로 복원
@@ -138,7 +159,24 @@ function App() {
           </URLButton>
         </div>
 
-        <p className="version">v{APP_VERSION}</p>
+        <p className="version" title={BUILD_INFO.buildId}>
+          v{APP_VERSION}
+          {SHORT_COMMIT && SHORT_COMMIT !== 'unknown' ? <span className="version-build"> · {SHORT_COMMIT}</span> : null}
+        </p>
+
+        {updateStatus?.pending && (
+          <div className="update-notice" role="status">
+            <strong>새 빌드가 적용되었습니다.</strong>
+            <span>치지직 탭을 새로고침(Ctrl+Shift+R)하면 새 기능이 적용됩니다.</span>
+          </div>
+        )}
+
+        {updateStatus?.error === 'reload-limit' && (
+          <div className="update-notice update-notice-error" role="alert">
+            <strong>자동 재로드에 실패했습니다.</strong>
+            <span>chrome://extensions에서 치즈 플러스 카드의 새로고침(↻)을 누른 뒤 치지직 탭을 새로고침하세요.</span>
+          </div>
+        )}
 
         <p className="description">* 표시된 설정은 새로고침 후 적용됩니다</p>
 

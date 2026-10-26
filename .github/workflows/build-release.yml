@@ -8,6 +8,7 @@ on:
       - 'src/**'
       - 'public/**'
       - 'scripts/**'
+      - 'tests/**'
       - 'manifest.json'
       - 'package.json'
       - 'yarn.lock'
@@ -50,6 +51,10 @@ jobs:
       - name: Build
         run: yarn build
 
+      - name: Verify build metadata
+        run: |
+          node -e "const fs=require('fs'); const manifest=JSON.parse(fs.readFileSync('dist/manifest.json')); const info=JSON.parse(fs.readFileSync('dist/build-info.json')); if (manifest.version !== info.version) throw new Error('manifest/build-info version mismatch'); if (!info.buildId) throw new Error('missing buildId'); console.log('build', info.buildId);"
+
       - name: Package extension
         run: |
           set -euo pipefail
@@ -79,6 +84,8 @@ jobs:
             "- 버전: ${VERSION}" \
             "- 커밋: ${GITHUB_SHA}" \
             "- 다운로드: chzzk-plus-extension.zip" \
+            "- 자동 업데이트: update-extension.cmd + update-extension.ps1" \
+            "- 첫 2.1.0 설치는 chrome://extensions 에서 한 번 새로고침" \
             "- 설치: 압축을 풀고 manifest.json이 보이는 폴더를 chrome://extensions 에 로드")
 
           # 매 빌드마다 latest 릴리스와 태그를 현재 커밋으로 다시 만든다.
@@ -86,7 +93,7 @@ jobs:
             gh release delete latest --yes --cleanup-tag
           fi
 
-          gh release create latest chzzk-plus-extension.zip \
+          gh release create latest chzzk-plus-extension.zip scripts/update-extension.ps1 scripts/update-extension.cmd \
             --title "Latest build (v${VERSION})" \
             --notes "$notes" \
             --target "$GITHUB_SHA" \

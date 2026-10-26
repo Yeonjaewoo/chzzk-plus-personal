@@ -48,7 +48,7 @@
   top: 50%;
   width: 0.75rem;
   height: 1px;
-  background: rgba(var(--color-border-01-rgb, #FFF), .1);
+  background: rgba(var(--color-border-01-rgb, #fff), 0.1);
 }
 
 /* 세로선: 일반 항목은 위아래 끝까지 */
@@ -60,7 +60,7 @@
   top: -2px;
   bottom: -2px;
   width: 1px;
-  background: rgba(var(--color-border-01-rgb, #FFF), .1);
+  background: rgba(var(--color-border-01-rgb, #fff), 0.1);
 }
 
 /* 세로선: 마지막 항목은 가로선 위치까지만 (└ 모양) */
@@ -72,7 +72,7 @@
   top: -2px;
   height: calc(50% + 2px);
   width: 1px;
-  background: rgba(var(--color-border-01-rgb, #FFF), .1);
+  background: rgba(var(--color-border-01-rgb, #fff), 0.1);
 }
 
 .form-select {
@@ -95,18 +95,18 @@
   scrollbar-color: transparent;
 }
 .settings-content::-webkit-scrollbar {
-    width: 8px; 
-    border-radius: 4px;
+  width: 8px;
+  border-radius: 4px;
 }
 .settings-content::-webkit-scrollbar-thumb {
-    background-color: var(--sem-color-surface-neutral-base, #2e3033);
-    border-radius: 4px;
+  background-color: var(--sem-color-surface-neutral-base, #2e3033);
+  border-radius: 4px;
 }
 .settings-content::-webkit-scrollbar-track {
-    background-color: var(--ref-color-neutral-3, #f0f1f2);
-    border-radius: 4px;
-    background-clip: padding-box; 
-} 
+  background-color: var(--ref-color-neutral-3, #f0f1f2);
+  border-radius: 4px;
+  background-clip: padding-box;
+}
 
 .settings-content-header {
   display: flex;
@@ -123,7 +123,7 @@
 .settings-content-body {
   display: flex;
   gap: 1rem;
-} 
+}
 
 .settings-content-title {
   margin: 0;
@@ -148,7 +148,7 @@
   margin-bottom: 1rem;
   position: relative;
 }
-.setting-label::before {  
+.setting-label::before {
   content: '';
   background-color: var(--Surface-Brand-Base);
   width: 2px;
@@ -187,6 +187,39 @@
 
 .version {
   color: var(--Content-Neutral-Primary, white);
+}
+
+.version-build {
+  color: var(--Content-Neutral-Cool-Base, #afafaf);
+  font-size: 0.85em;
+}
+
+.update-notice {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  box-sizing: border-box;
+  padding: 0.75rem 1rem;
+  border: 1px solid rgba(255, 138, 0, 0.5);
+  border-radius: 0.5rem;
+  background: rgba(255, 138, 0, 0.12);
+  color: #ffd7a1;
+  font-size: 0.875rem;
+}
+
+.update-notice strong {
+  color: #ffb457;
+}
+
+.update-notice-error {
+  border-color: rgba(255, 99, 99, 0.5);
+  background: rgba(255, 99, 99, 0.12);
+  color: #ffc4c4;
+}
+
+.update-notice-error strong {
+  color: #ff8f8f;
 }
 
 .settings-disclaimer {

@@ -9,6 +9,7 @@
 - 저장소: `https://github.com/Yeonjaewoo/chzzk-plus-personal` (**private**)
 - `origin` = 내 저장소, `upstream` = `kyechan99/chzzk-plus` (MIT, 원작자 표기 유지)
 - 기준 버전: 업스트림 v2.0.8 (`fb3f219`)
+- 현재 버전: v2.1.0 (자동 업데이트 포함)
 
 ## 2. 확정 요구사항
 
@@ -37,6 +38,8 @@
 | `2034978` | 화질 고정 문서·검증 절차                  |
 | `7731ace` | GitHub Actions 릴리스 zip 자동화          |
 | `882cdc7` | 광고·GRID 재작성 고도화 (v2.0.9)          |
+| `d2512d4` | v2.0.9 Windows 검증 문서 갱신             |
+| (v2.1.0)  | 빌드 메타데이터 + Windows 자동 업데이터   |
 
 ### 릴리스 zip 자동화 (`.github/workflows/build-release.yml`)
 
@@ -47,6 +50,33 @@
 - zip 루트에 `manifest.json`이 있으므로, Windows에서는 압축을 풀고 그 폴더를
   `chrome://extensions`에 로드하면 된다. Git·Node 설치가 필요 없다.
 - 비공개 저장소라서 GitHub 로그인이 필요하다. `workflow_dispatch`로 수동 실행할 수도 있다.
+- `latest` 릴리스에는 zip과 함께 `update-extension.ps1`, `update-extension.cmd`도 첨부된다.
+
+### 자동 업데이트 (v2.1.0)
+
+- `scripts/buildInfo.ts`가 빌드마다 `dist/build-info.json`을 만든다.
+  `version`, `buildId`, `builtAt`, `commit`을 기록하고, `buildId`는
+  `2.1.0+<shortSha>.<UTC timestamp>.run<runId>.<attempt>` 형식으로 매 빌드 고유하다.
+- `vite.config.ts`의 `define`이 `__CZP_BUILD_INFO__`를 실행 코드에 주입한다.
+  `src/utils/buildInfo.ts`는 Vitest/개발 환경에서 `dev-<version>` 폴백을 쓴다.
+- `src/background.ts`는 `chrome.alarms`로 1분마다 `build-info.json`을
+  `cache: no-store` + 쿼리스트링으로 읽는다. 디스크의 `buildId`가 실행 중인
+  코드와 다르면 `chrome.runtime.reload()`로 확장을 다시 로드한다.
+  무한 재로드를 막기 위해 같은 빌드에 대한 재시도는 2회로 제한한다.
+- 자동 재로드 후에는 `czp-update-pending` 플래그와 액션 배지 `↑`를 남긴다.
+  치지직 content script가 새로 로드되면 `czp-content-ready`를 보내 배지를 지운다.
+  설정 페이지를 열면 `czp-check-update`로 즉시 확인하고, 실패 시 안내를 표시한다.
+- 첫 업데이트(2.0.9 → 2.1.0)는 이전 버전에 감시 코드가 없으므로
+  `chrome://extensions`에서 한 번 수동 새로고침해야 한다. 이후에는 자동이다.
+- Windows 업데이터 `scripts/update-extension.ps1` + `.cmd`:
+  - Chrome/Edge/Whale `Preferences`/`Secure Preferences`에서 `location=4` 확장 폴더 탐지
+  - `gh release download` 또는 GitHub API(`GH_TOKEN`/`GITHUB_TOKEN`)로 latest zip 다운로드
+  - `%LOCALAPPDATA%\CheesePlusUpdater\backups`에 최근 5개 백업
+  - `robocopy /MIR`로 교체 후 `manifest.json`/`build-info.json` 검증, 실패 시 자동 복원
+  - 소스 저장소 루트(`.git`/`src`)는 실수 방지를 위해 거부
+- `tests/buildInfo.test.ts` 8개 추가. 전체 테스트 57개.
+- **한계**: Mac에는 PowerShell이 없어 스크립트 자체를 실행 검증하지 못했다.
+  Windows에서 2.0.9 → 2.1.0 첫 업데이트와 2.1.0 → 다음 빌드 자동 재로드를 확인해야 한다.
 
 ### 광고 차단·GRID 우회 (`public/ad-skip.js`)
 
@@ -147,16 +177,21 @@
 
 ## 5. 다음 작업
 
-1. **Windows 실기기 검증 (v2.0.9)** — 광고 차단 + 1080p GRID 우회.
+1. **Windows 자동 업데이트 검증 (v2.1.0)**
+   - 2.0.9 설치 상태에서 `update-extension.cmd` 실행 → 첫 업데이트 안내 확인
+   - `chrome://extensions`에서 한 번 새로고침 → 버전/buildId 확인
+   - 다음 빌드 푸시 후 업데이터 재실행 → 1분 이내 자동 재로드와 `↑` 배지 확인
+   - 실패 시 `%LOCALAPPDATA%\CheesePlusUpdater\backups`와 콘솔 오류 확보
+2. **Windows 실기기 검증 (v2.1.0)** — 광고 차단 + 1080p GRID 우회.
    - `chrome://extensions`에서 확장 새로고침 후 치지직 탭 완전 새로고침.
    - 설정 → **광고·화질**에서 광고 차단 ON, 시작 화질 1080p로 시험.
    - 광고가 나오면 `copy(__czpDiagnose())`로 `adSkip.stats`/`captured` 확보.
    - GRID 팝업이 뜨면 `docs/grid-diagnosis.md` 절차로 JSON 확보.
-2. 받은 JSON의 `captured`에서 `p2pPath`/`cdn_url`/`service/t` 필드 확인 → 추가 규칙.
-3. **화질 고정 확장 설치 상태 확인** — 설정 ON + 720p → 새로고침 → `videoHeight` 확인.
+3. 받은 JSON의 `captured`에서 `p2pPath`/`cdn_url`/`service/t` 필드 확인 → 추가 규칙.
+4. **화질 고정 확장 설치 상태 확인** — 설정 ON + 720p → 새로고침 → `videoHeight` 확인.
    시작 화질만 고정하므로, 재생 중 자동 재적용이 필요하면 별도 작업으로 추가한다.
-4. **녹화·스크린샷·자동 통나무 실사이트 검증** — 아래 7-1, 7-2 절차.
-5. 채팅 필터 → 사이드바 폴더 → 데스크톱 알림.
+5. **녹화·스크린샷·자동 통나무 실사이트 검증** — 아래 7-1, 7-2 절차.
+6. 채팅 필터 → 사이드바 폴더 → 데스크톱 알림.
 
 ## 6. 주요 파일
 
@@ -164,6 +199,11 @@
 | ------------------------------------------------------- | ---------------------------------------------- |
 | `public/ad-skip.js`                                     | 광고 차단 + GRID 우회 + 진단 (MAIN world)      |
 | `scripts/mainWorldContentScript.ts`                     | 빌드 manifest 에 MAIN world 정적 주입 추가     |
+| `scripts/buildInfo.ts`                                  | 빌드별 `build-info.json` 생성                  |
+| `scripts/update-extension.ps1`                          | Windows 자동 업데이터                          |
+| `scripts/update-extension.cmd`                          | 업데이터 더블클릭 래퍼                         |
+| `src/utils/buildInfo.ts`                                | 주입된 빌드 정보, buildId 비교                 |
+| `src/constants/update.ts`                               | 업데이트 메시지·알람·storage 키                |
 | `src/adSkipLoader.ts`                                   | 광고 차단 설정 전달 (document_start)           |
 | `src/qualityLoader.ts`                                  | 시작 화질 저장값 주입 (document_start)         |
 | `src/feature/qualityFix.ts`                             | SPA 이동·설정 변경 시 화질 저장값 동기화       |
@@ -180,6 +220,7 @@
 | `src/page/live.ts`, `src/page/video.ts`                 | 녹화/스크린샷 마운트 지점                      |
 | `public/inject.js`                                      | MAIN world 주입 (현재 fiber로 채팅 처리)       |
 | `tests/adSkip.test.ts`                                  | 광고 차단·GRID 회귀 테스트 21개                |
+| `tests/buildInfo.test.ts`                               | 빌드 메타데이터·버전 동기화 테스트 8개         |
 | `tests/capture.test.ts`                                 | 녹화·스크린샷 회귀 테스트 6개                  |
 | `tests/powerCollect.test.ts`                            | 통나무 버튼·재생 조건 회귀 테스트 7개          |
 | `tests/quality.test.ts`                                 | 화질 정규화·백업/복원 회귀 테스트 8개          |
@@ -190,8 +231,8 @@
 
 ```sh
 npx --yes yarn@1.22.22 install --frozen-lockfile
-npx --yes yarn@1.22.22 test     # 49/49 통과
-npx --yes yarn@1.22.22 build    # 성공
+npx --yes yarn@1.22.22 test     # 57/57 통과
+npx --yes yarn@1.22.22 build    # 성공, dist/build-info.json 생성
 npx --yes yarn@1.22.22 lint     # 실패: src/utils/trace.ts 의 기존 오류 1건 (업스트림 원본 문제)
 ```
 

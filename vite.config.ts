@@ -1,9 +1,11 @@
+import { resolve } from 'node:path';
 import { defineConfig, type Plugin } from 'vite';
 import svgr from 'vite-plugin-svgr';
 import react from '@vitejs/plugin-react-swc';
 import { crx } from '@crxjs/vite-plugin';
 
 import manifest from './manifest.json';
+import { createBuildInfo, writeBuildInfo } from './scripts/buildInfo';
 import { addMainWorldAdSkipContentScript } from './scripts/mainWorldContentScript';
 
 /**
@@ -22,9 +24,29 @@ function mainWorldAdSkipManifest(): Plugin {
   };
 }
 
+const BUILD_INFO = createBuildInfo();
+
+/**
+ * 실행 중인 확장 프로그램이 디스크의 build-info.json 을 주기적으로 읽어
+ * 새 빌드가 내려왔는지 확인한다. buildId 는 빌드마다 고유하다.
+ */
+function buildInfoFile(): Plugin {
+  return {
+    name: 'czp-build-info-file',
+    apply: 'build',
+    enforce: 'post',
+    closeBundle() {
+      writeBuildInfo(resolve(process.cwd(), 'dist/build-info.json'), BUILD_INFO);
+    },
+  };
+}
+
 // https://vitejs.dev/config/
 export default defineConfig({
-  plugins: [svgr(), react(), crx({ manifest }), mainWorldAdSkipManifest()],
+  define: {
+    __CZP_BUILD_INFO__: JSON.stringify(BUILD_INFO),
+  },
+  plugins: [svgr(), react(), crx({ manifest }), mainWorldAdSkipManifest(), buildInfoFile()],
   build: {
     rollupOptions: {
       output: {
