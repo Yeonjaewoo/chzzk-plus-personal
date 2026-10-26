@@ -35,6 +35,8 @@ jobs:
         uses: actions/checkout@v4
         with:
           persist-credentials: false
+          fetch-depth: 0
+          fetch-tags: true
 
       - name: Setup Node.js
         uses: actions/setup-node@v4
@@ -64,6 +66,37 @@ jobs:
           echo "VERSION=${version}" >> "$GITHUB_ENV"
           echo "SHORT_SHA=${short_sha}" >> "$GITHUB_ENV"
 
+      - name: Prepare release notes
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+
+          version="$(node -p "require('./package.json').version")"
+          build_id="$(node -p "require('./dist/build-info.json').buildId")"
+          built_at="$(node -p "require('./dist/build-info.json').builtAt")"
+          previous_tag="$(git tag --list 'v[0-9]*' --sort=-v:refname | grep -vx "v${version}" | head -n1 || true)"
+          previous_build_commit="$(gh release view latest --json targetCommitish --jq .targetCommitish 2>/dev/null || true)"
+
+          echo "VERSION=${version}" >> "$GITHUB_ENV"
+          echo "BUILD_ID=${build_id}" >> "$GITHUB_ENV"
+          echo "BUILT_AT=${built_at}" >> "$GITHUB_ENV"
+          echo "PREVIOUS_TAG=${previous_tag}" >> "$GITHUB_ENV"
+          echo "PREVIOUS_BUILD_COMMIT=${previous_build_commit}" >> "$GITHUB_ENV"
+          echo "VERSION_NOTES=${RUNNER_TEMP}/release-notes.md" >> "$GITHUB_ENV"
+          echo "LATEST_NOTES=${RUNNER_TEMP}/latest-notes.md" >> "$GITHUB_ENV"
+
+          node scripts/releaseNotes.ts \
+            --version "$version" \
+            --build-id "$build_id" \
+            --commit "$GITHUB_SHA" \
+            --built-at "$built_at" \
+            --repo "$GITHUB_REPOSITORY" \
+            --previous-tag "$previous_tag" \
+            --previous-build-commit "$previous_build_commit" \
+            --version-output "${RUNNER_TEMP}/release-notes.md" \
+            --latest-output "${RUNNER_TEMP}/latest-notes.md"
+
       - name: Upload workflow artifact
         uses: actions/upload-artifact@v4
         with:
@@ -72,29 +105,38 @@ jobs:
           if-no-files-found: error
           retention-days: 90
 
-      - name: Publish latest release
+      - name: Publish version release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          tag="v${VERSION}"
+
+          # 같은 버전을 다시 빌드하면 버전 태그도 최신 커밋으로 옮긴다.
+          if gh release view "$tag" >/dev/null 2>&1; then
+            gh release delete "$tag" --yes --cleanup-tag
+          fi
+
+          gh release create "$tag" chzzk-plus-extension.zip scripts/update-extension.ps1 scripts/update-extension.cmd \
+            --title "v${VERSION}" \
+            --notes-file "$VERSION_NOTES" \
+            --target "$GITHUB_SHA" \
+            --latest
+
+      - name: Publish latest build
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
 
-          notes=$(printf '%s\n' \
-            "main 브랜치 최신 빌드입니다." \
-            "" \
-            "- 버전: ${VERSION}" \
-            "- 커밋: ${GITHUB_SHA}" \
-            "- 다운로드: chzzk-plus-extension.zip" \
-            "- 자동 업데이트: update-extension.cmd + update-extension.ps1" \
-            "- 첫 2.1.0 설치는 chrome://extensions 에서 한 번 새로고침" \
-            "- 설치: 압축을 풀고 manifest.json이 보이는 폴더를 chrome://extensions 에 로드")
-
-          # 매 빌드마다 latest 릴리스와 태그를 현재 커밋으로 다시 만든다.
+          # 자동 업데이터가 받는 롤링 릴리스. 버전 릴리스와 달리 매 빌드마다
+          # 태그를 현재 커밋으로 다시 만든다.
           if gh release view latest >/dev/null 2>&1; then
             gh release delete latest --yes --cleanup-tag
           fi
 
           gh release create latest chzzk-plus-extension.zip scripts/update-extension.ps1 scripts/update-extension.cmd \
-            --title "Latest build (v${VERSION})" \
-            --notes "$notes" \
+            --title "Latest build (v${VERSION} · ${SHORT_SHA})" \
+            --notes-file "$LATEST_NOTES" \
             --target "$GITHUB_SHA" \
-            --latest
+            --latest=false

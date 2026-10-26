@@ -44,13 +44,23 @@
 ### 릴리스 zip 자동화 (`.github/workflows/build-release.yml`)
 
 - `main`에 코드가 푸시되면 GitHub Actions가 `yarn test` → `yarn build`를 실행하고
-  `dist` 내용을 `chzzk-plus-extension.zip`으로 묶어 `latest` 릴리스에 첨부한다.
+  `dist` 내용을 `chzzk-plus-extension.zip`으로 묶는다.
+- **버전 릴리스** `v<version>`(예: `v2.1.0`)를 만들고, 릴리스 본문에
+  `scripts/releaseNotes.ts`가 생성한 변경 사항을 넣는다. 같은 버전을 다시 빌드하면
+  태그와 릴리스도 최신 커밋으로 옮기고 노트·자산을 갱신한다.
+- **롤링 릴리스** `latest`는 자동 업데이터가 받는 고정 주소다. 버전 릴리스와 달리
+  매 빌드마다 다시 만들고, 본문에는 "이번 빌드 변경"과 "버전 전체 변경"을 함께 넣는다.
 - 고정 다운로드 주소:
   `https://github.com/Yeonjaewoo/chzzk-plus-personal/releases/download/latest/chzzk-plus-extension.zip`
 - zip 루트에 `manifest.json`이 있으므로, Windows에서는 압축을 풀고 그 폴더를
   `chrome://extensions`에 로드하면 된다. Git·Node 설치가 필요 없다.
 - 비공개 저장소라서 GitHub 로그인이 필요하다. `workflow_dispatch`로 수동 실행할 수도 있다.
-- `latest` 릴리스에는 zip과 함께 `update-extension.ps1`, `update-extension.cmd`도 첨부된다.
+- 버전 릴리스와 `latest` 릴리스 모두 zip과 함께 `update-extension.ps1`,
+  `update-extension.cmd`를 첨부한다.
+- 버전 노트는 직전 버전 태그부터 현재 커밋까지의 Conventional Commit을
+  기능/수정/성능/문서/기타로 묶어 만든다. 직전 태그는
+  `git tag --list 'v[0-9]*' --sort=-v:refname`에서 현재 버전을 제외해 고른다.
+  `v2.0.8`/`v2.0.9` 태그와 `v2.0.9` 릴리스는 changelog 기준점으로 소급 생성했다.
 
 ### 자동 업데이트 (v2.1.0)
 
@@ -74,7 +84,7 @@
   - `%LOCALAPPDATA%\CheesePlusUpdater\backups`에 최근 5개 백업
   - `robocopy /MIR`로 교체 후 `manifest.json`/`build-info.json` 검증, 실패 시 자동 복원
   - 소스 저장소 루트(`.git`/`src`)는 실수 방지를 위해 거부
-- `tests/buildInfo.test.ts` 8개 추가. 전체 테스트 57개.
+- `tests/buildInfo.test.ts` 8개, `tests/releaseNotes.test.ts` 13개 추가. 전체 테스트 70개.
 - **한계**: Mac에는 PowerShell이 없어 스크립트 자체를 실행 검증하지 못했다.
   Windows에서 2.0.9 → 2.1.0 첫 업데이트와 2.1.0 → 다음 빌드 자동 재로드를 확인해야 한다.
 
@@ -200,6 +210,7 @@
 | `public/ad-skip.js`                                     | 광고 차단 + GRID 우회 + 진단 (MAIN world)      |
 | `scripts/mainWorldContentScript.ts`                     | 빌드 manifest 에 MAIN world 정적 주입 추가     |
 | `scripts/buildInfo.ts`                                  | 빌드별 `build-info.json` 생성                  |
+| `scripts/releaseNotes.ts`                               | 버전·빌드별 릴리스 노트 생성                   |
 | `scripts/update-extension.ps1`                          | Windows 자동 업데이터                          |
 | `scripts/update-extension.cmd`                          | 업데이터 더블클릭 래퍼                         |
 | `src/utils/buildInfo.ts`                                | 주입된 빌드 정보, buildId 비교                 |
@@ -221,6 +232,7 @@
 | `public/inject.js`                                      | MAIN world 주입 (현재 fiber로 채팅 처리)       |
 | `tests/adSkip.test.ts`                                  | 광고 차단·GRID 회귀 테스트 21개                |
 | `tests/buildInfo.test.ts`                               | 빌드 메타데이터·버전 동기화 테스트 8개         |
+| `tests/releaseNotes.test.ts`                            | 릴리스 노트 분류·렌더링 테스트 13개            |
 | `tests/capture.test.ts`                                 | 녹화·스크린샷 회귀 테스트 6개                  |
 | `tests/powerCollect.test.ts`                            | 통나무 버튼·재생 조건 회귀 테스트 7개          |
 | `tests/quality.test.ts`                                 | 화질 정규화·백업/복원 회귀 테스트 8개          |
@@ -231,7 +243,7 @@
 
 ```sh
 npx --yes yarn@1.22.22 install --frozen-lockfile
-npx --yes yarn@1.22.22 test     # 57/57 통과
+npx --yes yarn@1.22.22 test     # 70/70 통과
 npx --yes yarn@1.22.22 build    # 성공, dist/build-info.json 생성
 npx --yes yarn@1.22.22 lint     # 실패: src/utils/trace.ts 의 기존 오류 1건 (업스트림 원본 문제)
 ```

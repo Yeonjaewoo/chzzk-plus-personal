@@ -640,6 +640,7 @@ try {
     Remove-OldBackups -Root $BackupRoot -Keep 5
 
     Write-Host ''
+    Write-Host "  변경 사항: https://github.com/$Repo/releases/tag/v$($release.BuildInfo.version)"
     if ($updated -eq 0) {
         Write-Ok '모든 대상이 이미 최신 빌드입니다.'
     } else {
