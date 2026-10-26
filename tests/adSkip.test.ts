@@ -139,6 +139,11 @@ describe('광고 차단 스크립트', () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
+  it('Veta 광고 요청은 메서드와 무관하게 차단한다', async () => {
+    await expect(window.fetch('https://nam.veta.naver.com/gfp/v1?u=p_chzzk_live')).rejects.toBeInstanceOf(TypeError);
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
   it('설정을 끄면 원본 요청을 그대로 통과시킨다', async () => {
     fetchMock.mockResolvedValue(jsonResponse({ content: { skipPreRollAd: false, dab: true } }));
     adSkip().setEnabled(false);
@@ -170,5 +175,18 @@ describe('광고 차단 스크립트', () => {
 
   it('규칙 목록은 7개다', () => {
     expect(adSkip().rules()).toHaveLength(7);
+  });
+
+  it('진단 덤프에 플랫폼·규칙·재생 응답이 포함된다', async () => {
+    fetchMock.mockResolvedValue(jsonResponse({ content: { skipPreRollAd: false, dab: true } }));
+    await window.fetch('https://api.chzzk.naver.com/service/v1/live-detail?channelId=abc');
+
+    const diagnose = (window as unknown as { __czpDiagnose: () => string }).__czpDiagnose;
+    const data = JSON.parse(diagnose());
+
+    expect(typeof data.platform).toBe('string');
+    expect(data.adSkip.rules).toHaveLength(7);
+    expect(data.captured).toHaveLength(1);
+    expect(data.captured[0].url).toContain('live-detail');
   });
 });

@@ -533,6 +533,14 @@ function App() {
                 <p className="menu-desc">페이지 요청을 가로채 광고 응답을 무효화합니다</p>
               </div>
             </Checkbox>
+
+            <div className="form-group depth-2 depth-last">
+              <div className="menu">
+                <p className="menu-title">GRID 팝업 진단 (Windows)</p>
+                <p className="menu-desc">치지직 탭에서 F12 → Console → copy(__czpDiagnose())</p>
+                <p className="menu-desc">복사한 JSON으로 1080p GRID 우회 규칙을 만듭니다</p>
+              </div>
+            </div>
           </div>
         </div>
 

@@ -25,13 +25,33 @@
   };
   const MAX_HITS = 50;
 
+  /** 재생 정보(playback) 응답을 진단용으로 보관한다. Windows GRID 문제 분석에 쓴다. */
+  const CAPTURE_LIMIT = 3;
+  const CAPTURE_MAX_BYTES = 300_000;
+  const PLAYBACK_HINTS = [/service\/t/, /live-detail/, /live-status/, /playback/i];
+  const captured = [];
+
+  const capture = (url, data) => {
+    try {
+      const target = String(url || '');
+      if (!PLAYBACK_HINTS.some(re => re.test(target))) return;
+      const text = typeof data === 'string' ? data : JSON.stringify(data);
+      if (!text || text.length > CAPTURE_MAX_BYTES) return;
+      captured.push({ url: target.slice(0, 300), at: Date.now(), body: data });
+      if (captured.length > CAPTURE_LIMIT) captured.shift();
+    } catch {
+      /* 진단 캡처 실패는 무시 */
+    }
+  };
+
   /** 광고 응답으로 판별하는 규칙들. 위에서부터 먼저 일치하는 하나만 적용된다. */
   const RULES = createRules();
 
   function createRules() {
     const BANNER_RE =
       /^https:\/\/nng-phinf\.pstatic\.net\/[A-Za-z]+\/[A-Za-z0-9._-]+\/Banner_[A-Za-z0-9_-]+\.[A-Za-z]+$/;
-    const VETA_RE = /veta\.naver\.com\/(?:vas|gfp|call)/;
+    // nam.veta.naver.com/(vas|gfp|call), siape.veta.naver.com/openrtb 모두 포함
+    const VETA_RE = /veta\.naver\.com\/(?:vas|gfp|call|openrtb)/;
 
     return [
       {
@@ -40,9 +60,9 @@
         match: url => BANNER_RE.test(url),
       },
       {
-        label: 'Veta OPTIONS 차단',
+        label: 'Veta 광고 차단',
         action: 'block',
-        match: (url, method) => method === 'OPTIONS' && VETA_RE.test(url),
+        match: url => VETA_RE.test(url),
       },
       {
         label: 'ad-polling 차단',
@@ -150,10 +170,11 @@
 
   // ── fetch 후킹 ─────────────────────────────────────────────────
 
-  const rewriteResponse = async (response, rule) => {
+  const rewriteResponse = async (response, rule, requestUrl) => {
     try {
       if (!response || typeof response.clone !== 'function') return response;
       const data = await response.clone().json();
+      capture(response.url || requestUrl, data);
       const next = rule.mutate ? rule.mutate(data) : data;
 
       // 본문을 다시 만들면 원본 content-length / content-encoding 은 더 이상 맞지 않는다.
@@ -200,7 +221,7 @@
             }),
           );
         }
-        return Reflect.apply(target, thisArg, args).then(response => rewriteResponse(response, rule));
+        return Reflect.apply(target, thisArg, args).then(response => rewriteResponse(response, rule, url));
       },
     });
   }
@@ -284,6 +305,7 @@
           try {
             const raw = type === 'json' ? nativeResponse.call(xhr) : nativeResponseText.call(xhr);
             const parsed = typeof raw === 'string' ? safeJson(raw) : raw;
+            capture(info.url, parsed);
             const next = rule.action === 'stub' ? stubBody(rule) : rule.mutate ? rule.mutate(parsed) : parsed;
             patched.set(xhr, { done: true, json: next, text: JSON.stringify(next) });
           } catch {
@@ -295,6 +317,86 @@
       },
     });
   }
+
+  // ── 진단 (Windows GRID 문제 분석용) ───────────────────────────
+
+  function collectGridEvidence() {
+    const lines = [];
+    try {
+      const text = document.body ? document.body.innerText : '';
+      const rows = text.split('\n');
+      for (let i = 0; i < rows.length && lines.length < 20; i++) {
+        const line = rows[i].trim();
+        if (line && /그리드|grid/i.test(line)) lines.push(line.slice(0, 200));
+      }
+    } catch {
+      /* noop */
+    }
+
+    const nodes = [];
+    try {
+      document.querySelectorAll('[class*="grid" i], [id*="grid" i]').forEach(el => {
+        if (nodes.length >= 20) return;
+        nodes.push({
+          tag: el.tagName,
+          id: el.id,
+          cls: String(el.className).slice(0, 120),
+          text: (el.textContent || '').trim().slice(0, 80),
+        });
+      });
+    } catch {
+      /* noop */
+    }
+
+    return { lines: lines, nodes: nodes };
+  }
+
+  function collectResources() {
+    try {
+      return performance
+        .getEntriesByType('resource')
+        .map(entry => entry.name)
+        .filter(name => /m3u8|p2p|grid|playback|manifest/i.test(name))
+        .slice(-40)
+        .map(name => name.slice(0, 300));
+    } catch {
+      return [];
+    }
+  }
+
+  /**
+   * 치지직 탭의 개발자 도구 콘솔에서 `copy(__czpDiagnose())` 로 복사한다.
+   * 같은 영상이 재생 중일 때 호출해야 재생 정보가 포함된다.
+   */
+  window.__czpDiagnose = () => {
+    const video = document.querySelector('video');
+    return JSON.stringify(
+      {
+        version: 1,
+        at: new Date().toISOString(),
+        href: location.href,
+        platform: navigator.platform,
+        userAgent: navigator.userAgent,
+        uaData: navigator.userAgentData
+          ? { platform: navigator.userAgentData.platform, mobile: navigator.userAgentData.mobile }
+          : null,
+        video: video
+          ? {
+              src: video.currentSrc || video.src,
+              width: video.videoWidth,
+              height: video.videoHeight,
+              duration: video.duration,
+            }
+          : null,
+        adSkip: { enabled: state.enabled, rules: RULES.map(rule => rule.label), hits: state.hits },
+        captured: captured,
+        grid: collectGridEvidence(),
+        resources: collectResources(),
+      },
+      null,
+      2,
+    );
+  };
 
   // ── 설정 토글 ─────────────────────────────────────────────────
 
