@@ -22,6 +22,9 @@ export const PIP_BUTTON = 'czp-pip-btn';
 export const AUDIO_COMPRESSOR = 'czp-compressor-btn';
 export const AUDIO_COMPRESSOR_AUTO = 'czp-compressor-auto'; // 라이브 진입 시 컴프레서 자동 ON
 
+// 플레이어 위 마우스 휠로 방송 음량 조절
+export const WHEEL_VOLUME_ENABLE = 'czp-wheel-volume';
+
 // 채팅 색상 옵션
 export const CHAT_COLOR_THEME = 'chat-color-theme';
 export const CHAT_COLOR_OPTIONS: CHAT_COLOR_OPTION_TYPE[] = [

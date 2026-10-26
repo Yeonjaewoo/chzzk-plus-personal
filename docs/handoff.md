@@ -9,7 +9,7 @@
 - 저장소: `https://github.com/Yeonjaewoo/chzzk-plus-personal` (**private**)
 - `origin` = 내 저장소, `upstream` = `kyechan99/chzzk-plus` (MIT, 원작자 표기 유지)
 - 기준 버전: 업스트림 v2.0.8 (`fb3f219`)
-- 현재 버전: v2.2.0 (팔로잉 목록 자동 펼치기·오프라인 숨기기 포함)
+- 현재 버전: v2.3.0 (마우스 휠 음량 조절 포함)
 
 ## 2. 확정 요구사항
 
@@ -21,6 +21,7 @@
 | 필수       | 녹화                                    | 구현 완료, 실사이트 검증 대기       |
 | 필수       | 스크린샷                                | 구현 완료, 실사이트 검증 대기       |
 | 추가 1순위 | 시작 화질 고정                          | 구현 완료, 확장 설치 상태 확인 대기 |
+| 추가 1순위 | 마우스 휠 음량 조절                     | 구현 완료, Windows 실사용 검증 대기 |
 | 추가 1순위 | 채팅 필터, 사이드바 폴더, 데스크톱 알림 | 예정                                |
 
 버릴 것: GC 모니터, 정적 로고 고정, 설정 테마·확대, 초기 가이드, 셀렉터 피커, 실험실 기능.
@@ -42,6 +43,7 @@
 | `32c628f` | 버전별 릴리스 노트 자동 생성              |
 | (v2.1.0)  | 빌드 메타데이터 + Windows 자동 업데이터   |
 | (v2.2.0)  | 팔로잉 목록 자동 펼침·오프라인 숨김       |
+| (v2.3.0)  | 플레이어 마우스 휠 음량 조절              |
 
 ### 릴리스 zip 자동화 (`.github/workflows/build-release.yml`)
 
@@ -86,7 +88,7 @@
   - `%LOCALAPPDATA%\CheesePlusUpdater\backups`에 최근 5개 백업
   - `robocopy /MIR`로 교체 후 `manifest.json`/`build-info.json` 검증, 실패 시 자동 복원
   - 소스 저장소 루트(`.git`/`src`)는 실수 방지를 위해 거부
-- `tests/buildInfo.test.ts` 8개, `tests/releaseNotes.test.ts` 13개, `tests/followingList.test.ts` 9개 추가. 전체 테스트 79개.
+- `tests/buildInfo.test.ts` 8개, `tests/releaseNotes.test.ts` 13개, `tests/followingList.test.ts` 9개, `tests/wheelVolume.test.ts` 13개 추가. 전체 테스트 92개.
 - **한계**: Mac에는 PowerShell이 없어 스크립트 자체를 실행 검증하지 못했다.
   Windows에서 2.0.9 → 2.1.0 첫 업데이트와 2.1.0 → 다음 빌드 자동 재로드를 확인해야 한다.
 
@@ -184,6 +186,24 @@
 - 설정 변경은 `chrome.storage.onChanged`로 즉시 반영된다. 새로고침 불필요.
 - 회귀 테스트 `tests/followingList.test.ts` 9개.
 
+### 마우스 휠 음량 조절 (`src/feature/wheelVolume.ts`)
+
+- 설정 → **플레이어**에 `마우스 휠 음량 조절` 추가. 기본 ON.
+- `#live_player_layout`(라이브) / `#player_layout`(다시보기) 컨테이너에만 non-passive
+  `wheel` 리스너를 붙인다. 문서 전체 스크롤 성능에는 영향을 주지 않는다.
+- `deltaY` 를 누적해 100px 당 5%씩 조절한다. 일반 마우스 한 노치와 트랙패드의 작은
+  delta 모두 같은 감도로 동작하며, 방향이 바뀌면 누적값을 버린다.
+- 음량은 `.webplayer-internal-video` 의 `video.volume` 을 직접 바꾼다. 광고 컨테이너
+  (`[data-role="adVideoContainerEl"]`) 안의 영상은 후보에서 제외한다.
+  0% 가 되면 `muted=true`, 0% 에서 위로 굴리면 음소거를 풀고 5%부터 올린다.
+- Ctrl/Meta/Alt/Shift+휠은 브라우저·페이지 기본 동작을 유지한다.
+- OSD 는 플레이어 컨테이너 안(`#czp-wheel-volume-osd`)에 붙여 전체화면에서도 보인다.
+  900ms 뒤 자동으로 사라진다.
+- 플레이어가 SPA 전환·넓은 화면·전체화면으로 교체되면 `editGlobalPage` →
+  `refreshWheelVolume()`이 컨테이너 교체를 감지해 리스너를 다시 붙인다.
+- 설정 변경은 `chrome.storage.onChanged`로 즉시 반영된다. 새로고침 불필요.
+- 회귀 테스트 `tests/wheelVolume.test.ts` 13개.
+
 ## 4. 실측 조사 결과 (2026-10-26, macOS 크롬)
 
 - 현재 치지직 플레이어는 **React + MSE(HLS)**. 페이지 전체에 `__vue__` 없음.
@@ -201,6 +221,12 @@
   `isTrusted`는 이벤트 인스턴스의 non-configurable 속성이라 우회 스크립트로 바꿀 수 없다.
 - 실측: 720p 페이로드를 localStorage에 심고 새로고침 → `videoHeight: 720` 확인.
   (macOS 크롬, 2026-10-26)
+- 플레이어 음량: `.webplayer-internal-video` 의 `volume` 을 직접 바꾸면 PZP 볼륨 슬라이더
+  (`[role="slider"][aria-label="볼륨"]` 의 `aria-valuenow`)도 즉시 동기화된다.
+  음소거는 `video.muted` 로 별도 관리된다. (2026-10-27)
+- 전체화면: PZP 전체화면 버튼은 `#live_player_layout` 상위의 `main` 래퍼
+  (`.main _wrapper_*`)에 `requestFullscreen` 을 호출한다. 플레이어 내부에 붙인 OSD 는
+  이 서브트리에 포함되므로 전체화면에서도 보인다. (2026-10-27)
 
 ## 5. 다음 작업
 
@@ -215,7 +241,8 @@
 4. **화질 고정 확장 설치 상태 확인** — 설정 ON + 720p → 새로고침 → `videoHeight` 확인.
    시작 화질만 고정하므로, 재생 중 자동 재적용이 필요하면 별도 작업으로 추가한다.
 5. **녹화·스크린샷·자동 통나무 실사이트 검증** — 아래 7-1, 7-2 절차.
-6. 채팅 필터 → 사이드바 폴더 → 데스크톱 알림.
+6. **마우스 휠 음량 조절 Windows 실사용 검증** — 아래 7-5 절차.
+7. 채팅 필터 → 사이드바 폴더 → 데스크톱 알림.
 
 ## 6. 주요 파일
 
@@ -234,6 +261,7 @@
 | `src/feature/qualityFix.ts`                             | SPA 이동·설정 변경 시 화질 저장값 동기화       |
 | `src/utils/quality.ts`                                  | 화질 페이로드, 원본 백업·복원                  |
 | `src/feature/followingList.ts`                          | 팔로잉 자동 펼침·오프라인 채널 숨김            |
+| `src/feature/wheelVolume.ts`                            | 플레이어 마우스 휠 음량 조절·OSD               |
 | `src/utils/sidebar.ts`                                  | 팔로잉 nav 탐색, 채널/라이브 판별              |
 | `src/constants/storage.ts`                              | 설정 키 (`AD_SKIP_ENABLE` 등)                  |
 | `src/background.ts`                                     | 기본값 등록                                    |
@@ -253,6 +281,7 @@
 | `tests/powerCollect.test.ts`                            | 통나무 버튼·재생 조건 회귀 테스트 7개          |
 | `tests/quality.test.ts`                                 | 화질 정규화·백업/복원 회귀 테스트 8개          |
 | `tests/followingList.test.ts`                           | 팔로잉 목록 정리 회귀 테스트 9개               |
+| `tests/wheelVolume.test.ts`                             | 휠 음량 조절·OSD 회귀 테스트 13개              |
 | `tests/setup.ts`                                        | Node 26 + Vitest jsdom localStorage 스텁       |
 | `.github/workflows/build-release.yml`                   | main 푸시 시 테스트·빌드 후 latest 릴리스 zip  |
 
@@ -260,7 +289,7 @@
 
 ```sh
 npx --yes yarn@1.22.22 install --frozen-lockfile
-npx --yes yarn@1.22.22 test     # 79/79 통과
+npx --yes yarn@1.22.22 test     # 92/92 통과
 npx --yes yarn@1.22.22 build    # 성공, dist/build-info.json 생성
 npx --yes yarn@1.22.22 lint     # 실패: src/utils/trace.ts 의 기존 오류 1건 (업스트림 원본 문제)
 ```
@@ -310,6 +339,17 @@ Vitest 0.34 의 jsdom 환경이 이 전역을 덮어쓰지 않으므로, `tests/
 3. 방송이 시작/종료되면 자동 새로고침(10초) 뒤 목록이 갱신되는지 확인.
 4. 두 옵션을 OFF로 바꾸면 새로고침 없이 숨김이 풀리는지 확인.
 5. 즐겨찾기 그룹 정렬과 방송 시작/종료 토스트가 그대로 동작하는지 확인.
+
+## 7-5. 마우스 휠 음량 조절 수동 검증
+
+1. 설정 → **플레이어**에서 `마우스 휠 음량 조절`이 ON인지 확인.
+2. 라이브/다시보기 플레이어 위에서 휠을 굴려 OSD 와 치지직 플레이어 볼륨 UI 가
+   함께 5%씩 변하는지 확인한다. (플레이어 볼륨 슬라이더 `aria-valuenow`)
+3. 0% 로 내리면 음소거되고, 다시 위로 굴리면 음소거가 풀리며 소리가 나는지 확인.
+4. Ctrl/Alt/Shift+휠은 음량이 변하지 않고 브라우저 기본 동작을 유지하는지 확인.
+5. 전체화면에서도 OSD 가 보이는지, SPA 로 다른 방송·다시보기로 이동한 뒤에도
+   휠이 동작하는지 확인.
+6. 옵션을 OFF로 바꾸면 새로고침 없이 휠 음량 조절이 멈추는지 확인.
 
 ## 8. Windows
 

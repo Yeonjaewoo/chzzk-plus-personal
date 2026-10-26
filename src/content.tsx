@@ -20,6 +20,7 @@ import { initChatBadgeRemover } from './feature/chatBadgeRemover';
 import { initChatColor } from './feature/chatColor';
 import { initQualityFix, syncQualityFix } from './feature/qualityFix';
 import { initFollowingList } from './feature/followingList';
+import { initWheelVolume } from './feature/wheelVolume';
 
 /**
  * MAIN world(페이지 컨텍스트)에서 동작하는 inject.js 를 주입한다.
@@ -221,6 +222,7 @@ function installChildStyleObserver($layout: HTMLElement) {
   initChatTimestamp();
   initChatEmojiSearch();
   initFollowingList();
+  initWheelVolume();
   installRouteChangeObserver();
   installDocumentLayoutObserver();
   notifyContentReady();
