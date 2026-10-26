@@ -69,23 +69,75 @@ https://github.com/Yeonjaewoo/chzzk-plus-personal/releases/download/latest/updat
 
 비공개 저장소의 릴리스 자산을 받으려면 인증이 필요하다. 둘 중 하나를 쓴다.
 
-**GitHub CLI 사용 (권장)**
+**방법 1. GitHub CLI 사용 (권장)**
 
 ```powershell
 winget install --id GitHub.cli
+```
+
+설치 후 **새 PowerShell 창**을 열고 로그인한다.
+
+```powershell
 gh auth login
 ```
 
-**토큰 환경 변수 사용**
+질문에는 아래처럼 답한다.
 
-GitHub에서 `Contents: Read` 권한의 fine-grained token을 만든 뒤 현재 PowerShell 세션에 넣는다.
+```text
+? What account do you want to log into?          GitHub.com
+? What is your preferred protocol ...?           HTTPS
+? Authenticate Git with your GitHub credentials? Yes
+? How would you like to authenticate?            Login with a web browser
+```
+
+표시되는 one-time code를 복사해 브라우저에 붙여넣는다. 이때 브라우저는
+`Yeonjaewoo/chzzk-plus-personal` 저장소에 접근할 수 있는 계정으로 로그인되어 있어야 한다.
+`gh`는 토큰을 Windows 자격 증명 관리자에 암호화해 저장하므로 파일에 남지 않는다.
+
+인증 확인:
+
+```powershell
+gh auth status
+gh release download latest -R Yeonjaewoo/chzzk-plus-personal -p update-extension.cmd -D $env:TEMP --clobber
+```
+
+두 번째 명령이 파일을 받으면 준비 끝이다.
+
+**방법 2. 토큰 환경 변수 사용**
+
+GitHub → Settings → Developer settings → **Personal access tokens → Fine-grained tokens** →
+Generate new token에서 만든다.
+
+- Token name: `cheese-plus-updater`
+- Expiration: 원하는 기간 (최대 1년)
+- Resource owner: `Yeonjaewoo`
+- Repository access: **Only select repositories** → `Yeonjaewoo/chzzk-plus-personal`
+- Permissions → Repository permissions → **Contents: Read-only**
+  (`Metadata: Read-only`는 자동 포함)
+
+생성 직후 한 번만 보이는 `github_pat_...` 값을 복사한다. 토큰은 다시 볼 수 없고,
+파일이나 스크립트에 저장하지 않는다.
+
+현재 PowerShell 창에서만 쓸 때:
 
 ```powershell
 $env:GH_TOKEN = "github_pat_..."
+.\update-extension.ps1
 ```
 
+계속 쓰려면 사용자 환경 변수로 등록한다.
+
+```powershell
+setx GH_TOKEN "github_pat_..."
+```
+
+> `setx`는 **새로 만들어지는 프로세스**에만 적용된다. 이미 실행 중인 탐색기(Explorer)는
+> 새 값을 모르므로, `.cmd`를 더블클릭할 때 토큰이 전달되지 않을 수 있다.
+> 이 경우 로그아웃/로그인하거나, 새 PowerShell 창에서 `.cmd`를 실행하거나,
+> `.\update-extension.ps1 -Token "github_pat_..."`처럼 인자로 넘긴다.
+
 업데이터는 `-Token` 인자, `GH_TOKEN`, `GITHUB_TOKEN` 순서로 토큰을 찾는다.
-토큰을 파일에 저장하지 않는다.
+`gh`가 설치되어 있어도 로그인되어 있지 않으면 자동으로 이 토큰 경로로 넘어간다.
 
 ### B-4. 실행
 
