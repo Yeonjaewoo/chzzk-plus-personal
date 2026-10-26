@@ -34,6 +34,18 @@
 | `bf2776a` | 녹화·스크린샷 버튼 재활성화               |
 | `39eebdd` | 자동 통나무 다중 탭 리더·재생 조건 적용   |
 | `1b24d2b` | 시작 화질 고정 (localStorage 사전 주입)   |
+| `2034978` | 화질 고정 문서·검증 절차                  |
+| `7731ace` | GitHub Actions 릴리스 zip 자동화          |
+
+### 릴리스 zip 자동화 (`.github/workflows/build-release.yml`)
+
+- `main`에 코드가 푸시되면 GitHub Actions가 `yarn test` → `yarn build`를 실행하고
+  `dist` 내용을 `chzzk-plus-extension.zip`으로 묶어 `latest` 릴리스에 첨부한다.
+- 고정 다운로드 주소:
+  `https://github.com/Yeonjaewoo/chzzk-plus-personal/releases/download/latest/chzzk-plus-extension.zip`
+- zip 루트에 `manifest.json`이 있으므로, Windows에서는 압축을 풀고 그 폴더를
+  `chrome://extensions`에 로드하면 된다. Git·Node 설치가 필요 없다.
+- 비공개 저장소라서 GitHub 로그인이 필요하다. `workflow_dispatch`로 수동 실행할 수도 있다.
 
 ### 광고 차단 (`public/ad-skip.js`)
 
