@@ -10,6 +10,10 @@ export const SETTING_MODAL = 'czp-setting-modal';
 // 네비게이터 갱신 모드
 export const FOLLOWING_REFRESH_ENABLE = 'czp-following-refresh';
 
+// 팔로잉 목록 정리 ('더보기' 자동 펼침 / 오프라인 채널 숨기기)
+export const FOLLOWING_AUTO_EXPAND = 'czp-following-auto-expand';
+export const FOLLOWING_HIDE_OFFLINE = 'czp-following-hide-offline';
+
 // 비디오 플레이어 보호 모드
 export const BARRICADE = 'barricade';
 

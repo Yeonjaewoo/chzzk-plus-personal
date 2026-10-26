@@ -5,27 +5,10 @@ import { createReactElement, waitingElement } from '../utils/dom';
 import { CHAT_NAME_COLOR, CHAT_TEXT_COLOR, FOLLOWING_REFRESH_ENABLE, PREVIEW_ENABLE } from '../constants/storage';
 import { CHAT_NAME_COLOR_DEFAULT, CHAT_TEXT_COLOR_DEFAULT } from '../constants/color';
 import { SIDEBAR } from '../constants/class';
-import { findFollowingMoreButton, findFollowingRefreshButton } from '../utils/sidebar';
+import { findFollowingRefreshButton } from '../utils/sidebar';
 
 let refresher: number | undefined;
 let refresherInitialized = false;
-
-// 이미 '더보기' 를 눌러 펼친 버튼들. 버튼 엘리먼트 단위로 추적하므로, 사이드바가 리빌드되어
-// 새 버튼이 생기면(다른 엘리먼트) 다시 한 번 펼친다. (토글 깜빡임 방지 + rebuild 자가복구)
-const expandedMoreButtons = new WeakSet<Element>();
-
-/**
- * 팔로잉 목록의 '더보기' 자동 펼침.
- * preview div 생성 여부와 무관하게 매번 호출되어, 사이드바가 다시 그려져 목록이 접히면
- * 새 '더보기' 버튼을 한 번 눌러 다시 펼친다.
- */
-const autoExpandFollowing = (): void => {
-  const moreChannelBtn = findFollowingMoreButton();
-  if (!moreChannelBtn || expandedMoreButtons.has(moreChannelBtn)) return;
-
-  expandedMoreButtons.add(moreChannelBtn);
-  moreChannelBtn.click();
-};
 
 /** 팔로잉 자동 새로고침 타이머 (한 번만 설정). */
 const setupFollowingRefresher = (): void => {
@@ -47,7 +30,6 @@ export async function previewSetting(): Promise<void> {
   if (!$sidebar) return;
 
   // 사이드바 리빌드에도 매번 자가복구되어야 하는 기능들 (가드 밖)
-  autoExpandFollowing();
   setupFollowingRefresher();
 
   // Feat: Preview 썸네일 (Preview 컴포넌트는 document 이벤트 위임이라 사이드바 교체에 견딘다) =========

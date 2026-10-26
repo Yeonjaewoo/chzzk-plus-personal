@@ -17,7 +17,9 @@ export const getSidebarNavs = (): HTMLElement[] => {
 };
 
 export const getSidebarNavTitle = (nav: Element): string => {
-  const heading = nav.querySelector(':scope > h1, :scope > h2, :scope > h3, :scope > strong, :scope > [role="heading"]');
+  const heading = nav.querySelector(
+    ':scope > h1, :scope > h2, :scope > h3, :scope > strong, :scope > [role="heading"]',
+  );
   const headingText = normalizeText(heading?.textContent);
   if (headingText) return headingText;
 
@@ -57,7 +59,9 @@ export const findFollowingMoreButton = (): HTMLButtonElement | null => {
   const followingNav = findFollowingNav();
   if (!followingNav) return null;
 
-  const collapsedButtons = Array.from(followingNav.querySelectorAll<HTMLButtonElement>('button[aria-expanded="false"]'));
+  const collapsedButtons = Array.from(
+    followingNav.querySelectorAll<HTMLButtonElement>('button[aria-expanded="false"]'),
+  );
   return findButtonByLabels(followingNav, ['더보기', 'more']) ?? collapsedButtons[collapsedButtons.length - 1] ?? null;
 };
 
@@ -65,4 +69,24 @@ export const findFollowingRefreshButton = (): HTMLButtonElement | null => {
   const followingNav = findFollowingNav();
   if (!followingNav) return null;
   return findButtonByLabels(followingNav, ['새로고침', 'refresh']);
+};
+
+/** 팔로잉 nav 안에서 실제 채널 링크를 가진 li 항목만 고른다. (헤더/더보기 버튼 제외) */
+export const getFollowingChannelItems = (nav: Element): HTMLLIElement[] => {
+  return Array.from(nav.querySelectorAll<HTMLLIElement>('li')).filter(li => {
+    const anchor = li.querySelector<HTMLAnchorElement>('a[href]');
+    return CHANNEL_LINK_REGEX.test(anchor?.getAttribute('href') ?? '');
+  });
+};
+
+/**
+ * 팔로잉 항목이 방송 중인지 판별한다.
+ * - 라이브 페이지 링크(/live/<id>) 이거나
+ * - 라이브 표시 클래스(_is_live_) 또는 LIVE 텍스트가 있으면 라이브.
+ */
+export const isFollowingItemLive = (li: Element): boolean => {
+  const anchor = li.querySelector<HTMLAnchorElement>('a[href]');
+  if ((anchor?.getAttribute('href') ?? '').includes('/live/')) return true;
+  if (li.querySelector('[class*="_is_live_"]')) return true;
+  return /\bLIVE\b/i.test(li.textContent ?? '');
 };

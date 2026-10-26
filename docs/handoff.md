@@ -9,14 +9,14 @@
 - 저장소: `https://github.com/Yeonjaewoo/chzzk-plus-personal` (**private**)
 - `origin` = 내 저장소, `upstream` = `kyechan99/chzzk-plus` (MIT, 원작자 표기 유지)
 - 기준 버전: 업스트림 v2.0.8 (`fb3f219`)
-- 현재 버전: v2.1.0 (자동 업데이트 포함)
+- 현재 버전: v2.2.0 (팔로잉 목록 자동 펼치기·오프라인 숨기기 포함)
 
 ## 2. 확정 요구사항
 
 | 우선순위   | 기능                                    | 상태                                |
 | ---------- | --------------------------------------- | ----------------------------------- |
-| 절대 1순위 | 광고 차단                               | 구현 완료, 실사이트 검증 대기       |
-| 절대 1순위 | 그리드 우회 (Windows 1080p)             | 구현 완료, 실사이트 검증 대기       |
+| 절대 1순위 | 광고 차단                               | 구현 완료, Windows 실사용 확인      |
+| 절대 1순위 | 그리드 우회 (Windows 1080p)             | 구현 완료, Windows 실사용 확인      |
 | 필수       | 자동 통나무 수집                        | 구현 완료, 실사이트 검증 대기       |
 | 필수       | 녹화                                    | 구현 완료, 실사이트 검증 대기       |
 | 필수       | 스크린샷                                | 구현 완료, 실사이트 검증 대기       |
@@ -41,6 +41,7 @@
 | `d2512d4` | v2.0.9 Windows 검증 문서 갱신             |
 | `32c628f` | 버전별 릴리스 노트 자동 생성              |
 | (v2.1.0)  | 빌드 메타데이터 + Windows 자동 업데이터   |
+| (v2.2.0)  | 팔로잉 목록 자동 펼침·오프라인 숨김       |
 
 ### 릴리스 zip 자동화 (`.github/workflows/build-release.yml`)
 
@@ -85,7 +86,7 @@
   - `%LOCALAPPDATA%\CheesePlusUpdater\backups`에 최근 5개 백업
   - `robocopy /MIR`로 교체 후 `manifest.json`/`build-info.json` 검증, 실패 시 자동 복원
   - 소스 저장소 루트(`.git`/`src`)는 실수 방지를 위해 거부
-- `tests/buildInfo.test.ts` 8개, `tests/releaseNotes.test.ts` 13개 추가. 전체 테스트 70개.
+- `tests/buildInfo.test.ts` 8개, `tests/releaseNotes.test.ts` 13개, `tests/followingList.test.ts` 9개 추가. 전체 테스트 79개.
 - **한계**: Mac에는 PowerShell이 없어 스크립트 자체를 실행 검증하지 못했다.
   Windows에서 2.0.9 → 2.1.0 첫 업데이트와 2.1.0 → 다음 빌드 자동 재로드를 확인해야 한다.
 
@@ -168,6 +169,21 @@
 - **Windows 주의**: 1080p로 시작하면 GRID 설치 팝업이 뜰 수 있다. GRID 우회 전까지는 720p 권장.
   기능 자체가 기본 OFF이므로 기존 사용자에게는 영향이 없다.
 
+### 팔로잉 목록 정리 (`src/feature/followingList.ts`)
+
+- 설정 → **사이드바**에 `팔로잉 목록 자동 펼치기`, `오프라인 채널 숨기기` 추가. 둘 다 기본 ON.
+- **자동 펼치기**: `findFollowingMoreButton()`이 찾은 `더보기`를 엘리먼트당 한 번만 클릭한다.
+  사이드바가 다시 그려져 새 버튼이 생기면 새 엘리먼트이므로 다시 펼친다.
+  `aria-expanded="true"`인 버튼은 이미 펼쳐진 것으로 보고 누르지 않는다.
+- **오프라인 숨기기**: 팔로잉 nav 안의 채널 `li` 가 `/live/` 링크, `_is_live_` 클래스,
+  `LIVE` 텍스트 중 하나도 갖지 않으면 `data-czp-offline="true"`를 붙이고
+  `#sidebar li[data-czp-offline="true"] { display: none !important; }` 로 숨긴다.
+  DOM 에서 제거하지 않으므로 즐겨찾기 정렬과 팔로우 알림 스냅샷은 그대로 동작한다.
+- 사이드바 MutationObserver(50ms 디바운스)로 자동 새로고침/리빌드 직후 다시 적용한다.
+  사이드바 엘리먼트 자체가 교체되면 `editGlobalPage` → `refreshFollowingList()`가 옵저버를 다시 붙인다.
+- 설정 변경은 `chrome.storage.onChanged`로 즉시 반영된다. 새로고침 불필요.
+- 회귀 테스트 `tests/followingList.test.ts` 9개.
+
 ## 4. 실측 조사 결과 (2026-10-26, macOS 크롬)
 
 - 현재 치지직 플레이어는 **React + MSE(HLS)**. 페이지 전체에 `__vue__` 없음.
@@ -193,11 +209,8 @@
    - `chrome://extensions`에서 한 번 새로고침 → 버전/buildId 확인
    - 다음 빌드 푸시 후 업데이터 재실행 → 1분 이내 자동 재로드와 `↑` 배지 확인
    - 실패 시 `%LOCALAPPDATA%\CheesePlusUpdater\backups`와 콘솔 오류 확보
-2. **Windows 실기기 검증 (v2.1.0)** — 광고 차단 + 1080p GRID 우회.
-   - `chrome://extensions`에서 확장 새로고침 후 치지직 탭 완전 새로고침.
-   - 설정 → **광고·화질**에서 광고 차단 ON, 시작 화질 1080p로 시험.
-   - 광고가 나오면 `copy(__czpDiagnose())`로 `adSkip.stats`/`captured` 확보.
-   - GRID 팝업이 뜨면 `docs/grid-diagnosis.md` 절차로 JSON 확보.
+2. **광고 차단 + 1080p GRID 우회** — 2026-10-27 Windows 실사용 확인 완료.
+   이후 관련 코드를 건드리면 `copy(__czpDiagnose())`로 회귀 확인한다.
 3. 받은 JSON의 `captured`에서 `p2pPath`/`cdn_url`/`service/t` 필드 확인 → 추가 규칙.
 4. **화질 고정 확장 설치 상태 확인** — 설정 ON + 720p → 새로고침 → `videoHeight` 확인.
    시작 화질만 고정하므로, 재생 중 자동 재적용이 필요하면 별도 작업으로 추가한다.
@@ -220,6 +233,8 @@
 | `src/qualityLoader.ts`                                  | 시작 화질 저장값 주입 (document_start)         |
 | `src/feature/qualityFix.ts`                             | SPA 이동·설정 변경 시 화질 저장값 동기화       |
 | `src/utils/quality.ts`                                  | 화질 페이로드, 원본 백업·복원                  |
+| `src/feature/followingList.ts`                          | 팔로잉 자동 펼침·오프라인 채널 숨김            |
+| `src/utils/sidebar.ts`                                  | 팔로잉 nav 탐색, 채널/라이브 판별              |
 | `src/constants/storage.ts`                              | 설정 키 (`AD_SKIP_ENABLE` 등)                  |
 | `src/background.ts`                                     | 기본값 등록                                    |
 | `src/App.tsx`                                           | 설정 UI. `section-ads` = 광고·화질             |
@@ -237,6 +252,7 @@
 | `tests/capture.test.ts`                                 | 녹화·스크린샷 회귀 테스트 6개                  |
 | `tests/powerCollect.test.ts`                            | 통나무 버튼·재생 조건 회귀 테스트 7개          |
 | `tests/quality.test.ts`                                 | 화질 정규화·백업/복원 회귀 테스트 8개          |
+| `tests/followingList.test.ts`                           | 팔로잉 목록 정리 회귀 테스트 9개               |
 | `tests/setup.ts`                                        | Node 26 + Vitest jsdom localStorage 스텁       |
 | `.github/workflows/build-release.yml`                   | main 푸시 시 테스트·빌드 후 latest 릴리스 zip  |
 
@@ -244,7 +260,7 @@
 
 ```sh
 npx --yes yarn@1.22.22 install --frozen-lockfile
-npx --yes yarn@1.22.22 test     # 70/70 통과
+npx --yes yarn@1.22.22 test     # 79/79 통과
 npx --yes yarn@1.22.22 build    # 성공, dist/build-info.json 생성
 npx --yes yarn@1.22.22 lint     # 실패: src/utils/trace.ts 의 기존 오류 1건 (업스트림 원본 문제)
 ```
@@ -286,6 +302,14 @@ Vitest 0.34 의 jsdom 환경이 이 전역을 덮어쓰지 않으므로, `tests/
    `localStorage.getItem('live-player-video-track')` 값도 함께 확인한다.
 6. Windows에서 1080p로도 시험하되 GRID 팝업이 뜨면 즉시 720p로 되돌리고,
    `copy(__czpDiagnose())` 결과를 `docs/grid-diagnosis.md` 절차에 따라 남긴다.
+
+## 7-4. 팔로잉 목록 정리 수동 검증
+
+1. 설정 → **사이드바**에서 `팔로잉 목록 자동 펼치기`, `오프라인 채널 숨기기`가 ON인지 확인.
+2. 치지직 새로고침 → 팔로잉 목록이 자동으로 펼쳐지고 오프라인 채널이 보이지 않는지 확인.
+3. 방송이 시작/종료되면 자동 새로고침(10초) 뒤 목록이 갱신되는지 확인.
+4. 두 옵션을 OFF로 바꾸면 새로고침 없이 숨김이 풀리는지 확인.
+5. 즐겨찾기 그룹 정렬과 방송 시작/종료 토스트가 그대로 동작하는지 확인.
 
 ## 8. Windows
 

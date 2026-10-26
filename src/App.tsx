@@ -52,6 +52,8 @@ import {
   FAVORITE_ENABLE,
   FOLLOW_NOTIFY_END,
   FOLLOW_NOTIFY_START,
+  FOLLOWING_AUTO_EXPAND,
+  FOLLOWING_HIDE_OFFLINE,
   FOLLOWING_REFRESH_ENABLE,
   GUARD_ENALBE,
   MESSAGE_PIN_ENABLE,
@@ -196,6 +198,20 @@ function App() {
               <div className="menu">
                 <p className="menu-title">팔로우 채널 자동 새로고침</p>
                 <p className="menu-desc">10초 간격으로 자동 새로고침합니다.</p>
+              </div>
+            </Checkbox>
+
+            <Checkbox id={FOLLOWING_AUTO_EXPAND}>
+              <div className="menu">
+                <p className="menu-title">팔로잉 목록 자동 펼치기</p>
+                <p className="menu-desc">사이드바의 더보기를 자동으로 눌러 전체 목록을 표시합니다</p>
+              </div>
+            </Checkbox>
+
+            <Checkbox id={FOLLOWING_HIDE_OFFLINE}>
+              <div className="menu">
+                <p className="menu-title">오프라인 채널 숨기기</p>
+                <p className="menu-desc">팔로잉 목록에서 방송 중이 아닌 채널을 숨깁니다</p>
               </div>
             </Checkbox>
 

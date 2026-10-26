@@ -1,4 +1,5 @@
 import { previewSetting } from '../feature/preview';
+import { refreshFollowingList } from '../feature/followingList';
 import { chatSetting } from '../feature/chat';
 import { favoriteSetting } from '../feature/favorite';
 import MessageStorageModal from '../components/modal/messageStorageModal/MessageStorageModal';
@@ -46,9 +47,10 @@ export const editGlobalPage = () => {
   }
 
   previewSetting();
+  refreshFollowingList();
   chatSetting();
 
-  // 즐겨찾기 정렬은 previewSetting 이 "더보기" 클릭으로 목록을 펼친 뒤 동작하도록 뒤에 호출.
+  // 즐겨찾기 정렬은 refreshFollowingList 가 "더보기" 클릭으로 목록을 펼친 뒤 동작하도록 뒤에 호출.
   chrome.storage.local.get(FAVORITE_ENABLE, res => {
     if (res[FAVORITE_ENABLE]) {
       favoriteSetting().catch(logWarning);
