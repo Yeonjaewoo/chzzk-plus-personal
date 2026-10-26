@@ -166,7 +166,8 @@ setx GH_TOKEN "github_pat_..."
 
 업데이트 후 무엇이 바뀌었는지는 Releases 페이지에서 버전별로 볼 수 있다.
 
-- 버전 릴리스: `https://github.com/Yeonjaewoo/chzzk-plus-personal/releases/tag/v2.1.0`
+- 버전 릴리스: `https://github.com/Yeonjaewoo/chzzk-plus-personal/releases/tag/v<version>`
+  (예: `v2.1.0`)
 - 전체 목록: `https://github.com/Yeonjaewoo/chzzk-plus-personal/releases`
 - `latest` 릴리스 본문에는 **이번 빌드 변경 사항**과 **버전 전체 변경 사항**이 함께 표시된다.
 - 업데이터 마지막 줄에도 해당 버전 릴리스 주소가 출력된다.
