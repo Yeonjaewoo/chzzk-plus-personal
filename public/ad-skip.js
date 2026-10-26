@@ -1,14 +1,15 @@
 /**
- * 광고 차단 — MAIN world(document_start) 스크립트.
+ * 광고 차단·GRID(P2P) 우회 — MAIN world(document_start) 스크립트.
  *
- * 치지직 페이지가 스스로 호출하는 fetch / XMLHttpRequest 를 후킹해서
- * 광고 관련 응답을 "차단 / 스텁 / 재작성" 한다. 확장 권한(host permission)이나
- * declarativeNetRequest 없이 페이지 컨텍스트에서만 동작하므로 사이트 CSP·권한
- * 영향이 작다.
+ * 치지직 페이지가 스스로 호출하는 fetch / XMLHttpRequest / JSON.parse /
+ * WebCrypto.subtle.decrypt 를 후킹해서 광고 응답과 재생 정보를 "차단 / 스텁 /
+ * 재작성" 한다. 확장 권한(host permission)이나 declarativeNetRequest 없이 페이지
+ * 컨텍스트에서만 동작하므로 사이트 CSP·권한 영향이 작다.
  *
- * 구조는 기존 치지직 올인원 1.5.1 의 ad-skip.js 와 동일한 규칙을 따른다.
- * (배너/Beta OPTIONS 차단, ad-polling·display-status 스텁, service/t·live-detail·
- *  live-status·my-info 재작성)
+ * GRID 우회와 암호화된 service/t 처리, 광고 재생 건너뛰기 규칙 일부는
+ * Chzzk P2P Bypass v2.1.3.261012.1 (NoCompromise, MIT,
+ * https://greasyfork.org/scripts/565645-chzzk-p2p-bypass) 를 참고해 이식했다.
+ * 원본 아이디어와 규칙을 만든 원작자에게 감사한다.
  *
  * 설정 토글은 ISOLATED world 의 adSkipLoader 가 postMessage 로 전달한다.
  * 기본값은 켜짐이며, 스크립트가 준비되기 전 요청도 놓치지 않기 위함이다.
@@ -19,11 +20,32 @@
   if (window.__czpAdSkipInstalled) return;
   window.__czpAdSkipInstalled = true;
 
+  // 페이지가 훅을 덮어쓰기 전에 원본 함수를 잡아 둔다.
+  const nativeJsonParse = JSON.parse;
+  const nativeJsonStringify = JSON.stringify;
+  const nativeAtob = typeof window.atob === 'function' ? window.atob.bind(window) : null;
+  const utf8Decoder = typeof TextDecoder === 'function' ? new TextDecoder('utf-8', { fatal: true }) : null;
+  const utf8Encoder = typeof TextEncoder === 'function' ? new TextEncoder() : null;
+  const enqueueMicrotask =
+    typeof queueMicrotask === 'function' ? queueMicrotask.bind(window) : callback => Promise.resolve().then(callback);
+
   const state = {
     enabled: true,
     hits: [],
   };
-  const MAX_HITS = 50;
+  const stats = {
+    networkRewrites: 0,
+    jsonRewrites: 0,
+    tunnelDecrypts: 0,
+    tunnelRewrites: 0,
+    directTracks: 0,
+    droppedTracks: 0,
+    restrictions: 0,
+    adVideos: 0,
+    adSkips: 0,
+    baitQueries: 0,
+  };
+  const MAX_HITS = 80;
 
   /** 재생 정보(playback) 응답을 진단용으로 보관한다. Windows GRID 문제 분석에 쓴다. */
   const CAPTURE_LIMIT = 3;
@@ -31,18 +53,101 @@
   const PLAYBACK_HINTS = [/service\/t/, /live-detail/, /live-status/, /playback/i];
   const captured = [];
 
-  const capture = (url, data) => {
-    try {
-      const target = String(url || '');
-      if (!PLAYBACK_HINTS.some(re => re.test(target))) return;
-      const text = typeof data === 'string' ? data : JSON.stringify(data);
-      if (!text || text.length > CAPTURE_MAX_BYTES) return;
-      captured.push({ url: target.slice(0, 300), at: Date.now(), body: data });
-      if (captured.length > CAPTURE_LIMIT) captured.shift();
-    } catch {
-      /* 진단 캡처 실패는 무시 */
-    }
-  };
+  const PLAYBACK_FIELDS = [
+    'livePlaybackJson',
+    'liveRewindPlaybackJson',
+    'radioModePlaybackJson',
+    'previewPlaybackJson',
+    'playbackJson',
+  ];
+  const PLAYBACK_FIELD_SET = new Set(PLAYBACK_FIELDS);
+  const PLAYBACK_FIELD_PATTERN = /playbackJson$/i;
+  const RESTRICTED_STATUSES = new Set(['PLAYABLE_LOW_RESOLUTION', 'FORCE_LOW_RESOLUTION']);
+  const TRUSTED_CDN_SUFFIXES = ['pstatic.net', 'navercdn.com'];
+  const P2P_METADATA_KEYS = new Set(['p2p', 'p2ppath', 'p2ppathurlencoding', 'p2pquality']);
+  const TUNNEL_LABEL = 'gfp-tunnel-response-v1';
+  const TUNNEL_LABEL_BYTES = utf8Encoder ? utf8Encoder.encode(TUNNEL_LABEL) : null;
+  const MAX_TUNNEL_JSON_BYTES = 4 * 1024 * 1024;
+
+  const AUXILIARY_VIDEO_SELECTORS = [
+    "[data-role='adVideoContainerEl']",
+    "[data-role='imaAdContainerEl']",
+    "[data-role='gvAdContainerEl']",
+    '#midAdVideoContainer',
+    '#midAdPlayerWrapper',
+  ];
+  const AUXILIARY_UI_SELECTORS = [
+    "[data-role='adPlayerInterface']",
+    "[data-role='adControlEl']",
+    "[data-role='adBtnControlEl']",
+    "[data-role='countDownEl']",
+    "[data-role='countDownTxt']",
+    "[data-role='skipBtn']",
+    "[data-role='skipInfo']",
+    "[data-role='adLink']",
+    "[data-role='providerArea']",
+    "[data-role='smrPostrollNoticeArea']",
+    "[data-role='smrPostrollNoticeAreaTxt']",
+    "[data-role='smrRemindBannerArea']",
+    "[data-role='smrRemindBannerBtnClose']",
+    "[data-role='smrRemindBannerLink']",
+    "[data-role='smrRemindTextArea']",
+    "[data-role='smrRemindTextBtnClose']",
+    "[data-role='smrRemindTextBtnUnfold']",
+    "[data-role='smrRemindTextItem']",
+    "[data-role='smrRemindTextLink']",
+    'pzp-ad-break-indicator',
+    '.pzp-ad-break-indicator',
+    'pzp-midroll-dimmed',
+    '.pzp-midroll-dimmed',
+    'pzp-ad-click-through-button',
+    '.webplayer-internal-core-ad-ui',
+    '.advertisement_guide',
+  ];
+  const AUXILIARY_VIDEO_SELECTOR = AUXILIARY_VIDEO_SELECTORS.join(',');
+  const AUXILIARY_UI_SELECTOR = AUXILIARY_UI_SELECTORS.join(',');
+  const AD_SIGNAL_REJECTION = 'AD_NOT_DISPLAYED';
+  const AD_SIGNAL_ADVANCE = 'ui_ad_skip';
+
+  // CHZZK의 광고 차단 감지기는 아래 클래스가 실제로 보이는지 getComputedStyle 로
+  // 검사한다. 정확히 일치하는 요소에만 보이는 것처럼 응답한다.
+  const AD_BAIT_CLASSES = new Set([
+    'banner_ad_wrapper',
+    'TopAdBox',
+    'ad--dart',
+    'ad-container-side',
+    'ad-tag__wrapper',
+    'ad_regular1',
+    'ad_slot_inread',
+    'adguru-modal-popup',
+    'ads_box_headline',
+    'adsmedrect',
+    'advert-loader',
+    'advertisementContainer',
+    'advertising-top-box',
+    'artnet-ads-ad',
+    'dianomi_context',
+    'divAdright',
+    'footer__ads--content',
+    'header-article-ads',
+    'header-bannerad',
+    'incontentAd',
+    'js-anchor-ad',
+    'module-box-ads',
+    'moduletable_advertisement',
+    'news-ad-square-a',
+    'nfy-ad-wrapper',
+    'rekl_left',
+    'sidebar-advert',
+    'slideshow-ad-wrapper',
+    'widget--local-ads',
+    'zaf-adhesion-container',
+    'zerg-widget',
+  ]);
+  const adBaitCache = new WeakMap();
+
+  let playbackAdvanceListeners = null;
+  const auxiliaryVideoState = new WeakMap();
 
   /** 광고 응답으로 판별하는 규칙들. 위에서부터 먼저 일치하는 하나만 적용된다. */
   const RULES = createRules();
@@ -50,8 +155,9 @@
   function createRules() {
     const BANNER_RE =
       /^https:\/\/nng-phinf\.pstatic\.net\/[A-Za-z]+\/[A-Za-z0-9._-]+\/Banner_[A-Za-z0-9_-]+\.[A-Za-z]+$/;
-    // nam.veta.naver.com/(vas|gfp|call), siape.veta.naver.com/openrtb 모두 포함
-    const VETA_RE = /veta\.naver\.com\/(?:vas|gfp|call|openrtb)/;
+    // nam.veta.naver.com, siape.veta.naver.com 등 Veta 광고 도메인의 모든 요청을 막는다.
+    const VETA_RE = /veta\.naver\.com\//;
+    const isServiceT = url => url.includes('/service/t/') || url.includes('/chzzk/t/');
 
     return [
       {
@@ -71,16 +177,16 @@
         body: () => ({ code: 200, message: null, content: null }),
       },
       {
-        label: 'chzzk/t 광고 스케줄 제거',
+        label: 'service/t 광고 스케줄·GRID 재작성',
         action: 'rewrite',
-        match: url => url.includes('service/t') || url.includes('/t/'),
-        mutate: pruneAdSchedule,
+        match: url => isServiceT(url),
+        mutate: rewriteServicePayload,
       },
       {
-        label: 'live-detail/live-status 광고 비활성화',
+        label: 'live-detail/live-status 광고·GRID 재작성',
         action: 'rewrite',
         match: url => url.includes('live-detail') || url.includes('live-status'),
-        mutate: disablePreRollAd,
+        mutate: rewriteLiveDetail,
       },
       {
         label: 'display-status 광고 비활성화',
@@ -101,39 +207,30 @@
     ];
   }
 
-  // ── 응답 재작성 ────────────────────────────────────────────────
-
-  function pruneAdSchedule(body) {
-    if (!body || typeof body !== 'object' || !body.content || typeof body.content !== 'object') return body;
-    delete body.content.videoAdScheduleId;
-    if (Array.isArray(body.content.adBreaks)) body.content.adBreaks = [];
-    if (Array.isArray(body.content.ads)) body.content.ads = [];
-    return body;
-  }
-
-  function disablePreRollAd(body) {
-    if (!body || typeof body !== 'object' || !body.content || typeof body.content !== 'object') return body;
-    body.content.skipPreRollAd = true;
-    body.content.dab = false;
-    return body;
-  }
-
-  function prunePlayerAdFlag(body) {
-    const flag = body && body.content && body.content.playerAdFlag;
-    if (flag && typeof flag === 'object') {
-      delete flag.preRoll;
-      delete flag.midRoll;
-      delete flag.postRoll;
-    }
-    return body;
-  }
-
   // ── 공용 ───────────────────────────────────────────────────────
+
+  const hasOwn = (value, key) => Object.prototype.hasOwnProperty.call(value, key);
+  const isRecord = value => value !== null && typeof value === 'object' && !Array.isArray(value);
 
   function trace(label, url) {
     state.hits.push({ label: label, url: url, at: Date.now() });
     if (state.hits.length > MAX_HITS) state.hits.shift();
     if (window.__czpAdSkipDebug) console.debug('[czp:ad-skip]', label, url);
+  }
+
+  function capture(url, data) {
+    try {
+      const target = String(url || '');
+      if (!PLAYBACK_HINTS.some(re => re.test(target))) return;
+      const text = nativeJsonStringify(data);
+      if (!text || text.length > CAPTURE_MAX_BYTES) return;
+      // 이후 재작성으로 원본이 바뀌지 않도록 복사본을 보관한다.
+      const snapshot = typeof data === 'string' ? data : nativeJsonParse(text);
+      captured.push({ url: target.slice(0, 300), at: Date.now(), body: snapshot });
+      if (captured.length > CAPTURE_LIMIT) captured.shift();
+    } catch {
+      /* 진단 캡처 실패는 무시 */
+    }
   }
 
   function findRule(url, method) {
@@ -157,8 +254,9 @@
 
   function safeJson(text) {
     if (typeof text !== 'string' || !text.trim()) return text;
+    const jsonText = text.charCodeAt(0) === 0xfeff ? text.slice(1) : text;
     try {
-      return JSON.parse(text);
+      return nativeJsonParse(jsonText);
     } catch {
       return text;
     }
@@ -168,14 +266,402 @@
     return rule.body ? rule.body() : { code: 200, message: null, content: null };
   }
 
+  function isJsonLike(response) {
+    try {
+      const headers = response && response.headers;
+      const type = headers && typeof headers.get === 'function' ? String(headers.get('content-type') || '') : '';
+      // content-type 이 없으면 테스트/구형 응답으로 보고 시도한다.
+      return !type || /json|text\/plain/i.test(type);
+    } catch {
+      return true;
+    }
+  }
+
+  // ── 응답 재작성 ────────────────────────────────────────────────
+
+  function pruneAdSchedule(body) {
+    if (!isRecord(body)) return false;
+    let changed = false;
+    const targets = [body];
+    if (isRecord(body.content)) targets.push(body.content);
+    for (const target of targets) {
+      if (hasOwn(target, 'videoAdScheduleId')) {
+        delete target.videoAdScheduleId;
+        changed = true;
+      }
+      for (const key of ['adBreaks', 'ads']) {
+        if (Array.isArray(target[key]) && target[key].length) {
+          target[key] = [];
+          changed = true;
+        }
+      }
+    }
+    return changed;
+  }
+
+  function rewriteServicePayload(body) {
+    if (!isRecord(body)) return body;
+    pruneAdSchedule(body);
+    rewritePayload(body);
+    return body;
+  }
+
+  function rewriteLiveDetail(body) {
+    if (!isRecord(body)) return body;
+    if (hasOwn(body, 'dab')) body.dab = false;
+    const content = body.content;
+    if (isRecord(content)) {
+      content.skipPreRollAd = true;
+      content.dab = false;
+    }
+    pruneAdSchedule(body);
+    rewritePayload(body);
+    return body;
+  }
+
+  function prunePlayerAdFlag(body) {
+    const flag = body && body.content && body.content.playerAdFlag;
+    if (flag && typeof flag === 'object') {
+      delete flag.preRoll;
+      delete flag.midRoll;
+      delete flag.postRoll;
+    }
+    return body;
+  }
+
+  // ── GRID/P2P 재작성 ────────────────────────────────────────────
+
+  function trustedCdnUrl(candidate) {
+    if (typeof candidate !== 'string' || !candidate) return null;
+    try {
+      const url = new URL(candidate);
+      const hostname = url.hostname.toLowerCase().replace(/\.$/, '');
+      const trusted = TRUSTED_CDN_SUFFIXES.some(suffix => hostname === suffix || hostname.endsWith('.' + suffix));
+      if (url.protocol !== 'https:' || url.username || url.password || (url.port && url.port !== '443') || !trusted) {
+        return null;
+      }
+
+      let bitrateLimitsRemoved = 0;
+      if (/\.m3u8$/i.test(url.pathname)) {
+        const restrictedKeys = [
+          ...new Set([...url.searchParams.keys()].filter(key => key.toLowerCase() === 'max-bitrate')),
+        ];
+        for (const key of restrictedKeys) {
+          bitrateLimitsRemoved += url.searchParams.getAll(key).length;
+          url.searchParams.delete(key);
+        }
+      }
+      return { href: url.href, bitrateLimitsRemoved: bitrateLimitsRemoved };
+    } catch {
+      return null;
+    }
+  }
+
+  function directUrlFromP2pPath(p2pPath) {
+    if (typeof p2pPath !== 'string' || !p2pPath || !nativeAtob || !utf8Decoder) return null;
+    try {
+      const encoded = new URL(p2pPath, 'https://chzzk.naver.com/').searchParams.get('cdn_url');
+      if (!encoded) return null;
+
+      // URL-safe base64 를 표준 base64 로 바꾼 뒤 UTF-8 URL 로 해석한다.
+      const base64 = encoded
+        .replace(/ /g, '+')
+        .replace(/-/g, '+')
+        .replace(/_/g, '/')
+        .padEnd(Math.ceil(encoded.length / 4) * 4, '=');
+      const binary = nativeAtob(base64);
+      const bytes = new Uint8Array(binary.length);
+      for (let index = 0; index < binary.length; index += 1) bytes[index] = binary.charCodeAt(index);
+      const decoded = utf8Decoder.decode(bytes);
+      return trustedCdnUrl(decoded);
+    } catch {
+      return null;
+    }
+  }
+
+  function prepareTrackPath(record) {
+    if (!isRecord(record) || typeof record.path !== 'string') return false;
+    const normalized = trustedCdnUrl(record.path);
+    if (!normalized || !normalized.bitrateLimitsRemoved) return false;
+    record.path = normalized.href;
+    return true;
+  }
+
+  function removeP2pMetadata(record) {
+    if (!isRecord(record)) return false;
+    let changed = false;
+    for (const key of Object.keys(record)) {
+      const normalizedKey = key.toLowerCase();
+      if (!P2P_METADATA_KEYS.has(normalizedKey)) continue;
+      if (normalizedKey === 'p2p' && typeof record[key] === 'boolean') {
+        if (record[key] !== false) {
+          record[key] = false;
+          changed = true;
+        }
+        continue;
+      }
+      delete record[key];
+      changed = true;
+    }
+    return changed;
+  }
+
+  function rewriteTrack(track) {
+    if (!isRecord(track)) return { keep: true, changed: false };
+
+    let changed = false;
+    if (typeof track.p2pPath === 'string') {
+      const direct = directUrlFromP2pPath(track.p2pPath);
+      if (direct) {
+        track.path = direct.href;
+        stats.directTracks++;
+        changed = true;
+      } else if (typeof track.path !== 'string' || !track.path) {
+        // 직접 CDN 주소가 없고 기존 path 도 없으면 재생할 수 없는 P2P 전용 트랙이다.
+        stats.droppedTracks++;
+        return { keep: false, changed: true };
+      }
+    }
+
+    if (prepareTrackPath(track)) changed = true;
+    if (removeP2pMetadata(track)) changed = true;
+    return { keep: true, changed: changed };
+  }
+
+  function rewriteMedia(media) {
+    if (!isRecord(media)) return false;
+    let changed = false;
+
+    if (typeof media.p2pPath === 'string') {
+      const direct = directUrlFromP2pPath(media.p2pPath);
+      if (direct) {
+        media.path = direct.href;
+        stats.directTracks++;
+        changed = true;
+      }
+    }
+    if (prepareTrackPath(media)) changed = true;
+    if (removeP2pMetadata(media)) changed = true;
+
+    if (!Array.isArray(media.encodingTrack)) return changed;
+    const tracks = [];
+    for (const track of media.encodingTrack) {
+      const result = rewriteTrack(track);
+      if (result.changed) changed = true;
+      if (result.keep) tracks.push(track);
+    }
+    if (tracks.length !== media.encodingTrack.length) {
+      media.encodingTrack = tracks;
+      changed = true;
+    }
+    return changed;
+  }
+
+  function rewritePlayback(playback) {
+    if (!isRecord(playback) || (!Array.isArray(playback.media) && !isRecord(playback.live))) return false;
+
+    let changed = removeP2pMetadata(playback);
+    if (isRecord(playback.meta)) {
+      if (removeP2pMetadata(playback.meta)) changed = true;
+      if (playback.meta.p2p !== false) {
+        playback.meta.p2p = false;
+        changed = true;
+      }
+    }
+
+    if (Array.isArray(playback.media)) {
+      for (const media of playback.media) if (rewriteMedia(media)) changed = true;
+    }
+    if (isRecord(playback.live) && rewriteMedia(playback.live)) changed = true;
+
+    if (Array.isArray(playback.api)) {
+      const filtered = playback.api.filter(entry => {
+        if (!isRecord(entry)) return true;
+        const name = String(entry.name || '').toLowerCase();
+        const path = String(entry.path || '').toLowerCase();
+        return !name.includes('p2p') && !path.includes('/p2p/');
+      });
+      if (filtered.length !== playback.api.length) {
+        playback.api = filtered;
+        changed = true;
+      }
+    }
+    return changed;
+  }
+
+  function clearPlaybackRestriction(value) {
+    if (value === null || typeof value !== 'object') return false;
+
+    let changed = false;
+    const stack = [value];
+    const visited = new WeakSet();
+    while (stack.length) {
+      const current = stack.pop();
+      if (current === null || typeof current !== 'object' || visited.has(current)) continue;
+      visited.add(current);
+
+      if (!Array.isArray(current)) {
+        for (const key of ['playableStatus', 'status']) {
+          if (RESTRICTED_STATUSES.has(current[key])) {
+            current[key] = 'PLAYABLE';
+            if (hasOwn(current, 'trafficThrottling')) current.trafficThrottling = -1;
+            stats.restrictions++;
+            changed = true;
+          }
+        }
+      }
+
+      for (const child of Array.isArray(current) ? current : Object.values(current)) {
+        if (child !== null && typeof child === 'object') stack.push(child);
+      }
+    }
+    return changed;
+  }
+
+  function rewriteIntegrityProbe(value) {
+    if (
+      !isRecord(value) ||
+      Array.isArray(value.media) ||
+      (!hasOwn(value, 'liveId') && !hasOwn(value, 'chatChannelId'))
+    ) {
+      return false;
+    }
+    let changed = false;
+    for (const key of ['liveId', 'chatChannelId']) {
+      if (hasOwn(value, key) && typeof value[key] === 'boolean' && value[key]) {
+        value[key] = false;
+        changed = true;
+      }
+    }
+    return changed;
+  }
+
+  function rewritePlaybackValue(value) {
+    const playbackChanged = rewritePlayback(value);
+    return rewriteIntegrityProbe(value) || playbackChanged;
+  }
+
+  function rewriteJsonString(record, key, rewrite) {
+    const source = record[key];
+    if (typeof source !== 'string' || !source.trimStart().startsWith('{')) return false;
+
+    let value;
+    try {
+      value = nativeJsonParse(source.charCodeAt(0) === 0xfeff ? source.slice(1) : source);
+    } catch {
+      return false;
+    }
+    if (!rewrite(value)) return false;
+    record[key] = nativeJsonStringify(value);
+    return true;
+  }
+
+  function rewriteLiveContent(content) {
+    if (!isRecord(content)) return false;
+
+    const playbackFields = Object.keys(content).filter(
+      key => PLAYBACK_FIELD_SET.has(key) || PLAYBACK_FIELD_PATTERN.test(key),
+    );
+    const isLivePayload =
+      playbackFields.length > 0 ||
+      hasOwn(content, 'p2pQuality') ||
+      hasOwn(content, 'dab') ||
+      hasOwn(content, 'livePollingStatus') ||
+      hasOwn(content, 'livePollingStatusData') ||
+      hasOwn(content, 'livePollingStatusJson');
+    if (!isLivePayload) return false;
+
+    let changed = false;
+    const hadP2pQuality = hasOwn(content, 'p2pQuality');
+    if (removeP2pMetadata(content)) changed = true;
+
+    if (hasOwn(content, 'dab') && content.dab !== false) {
+      content.dab = false;
+      changed = true;
+    }
+    if (hadP2pQuality && (!Array.isArray(content.p2pQuality) || content.p2pQuality.length > 0)) {
+      content.p2pQuality = [];
+      changed = true;
+    }
+
+    for (const key of playbackFields) {
+      if (isRecord(content[key])) {
+        if (rewritePlaybackValue(content[key])) changed = true;
+      } else if (rewriteJsonString(content, key, rewritePlaybackValue)) {
+        changed = true;
+      }
+    }
+
+    for (const key of ['livePollingStatus', 'livePollingStatusData']) {
+      if (isRecord(content[key]) && clearPlaybackRestriction(content[key])) changed = true;
+    }
+    if (
+      hasOwn(content, 'livePollingStatusJson') &&
+      rewriteJsonString(content, 'livePollingStatusJson', clearPlaybackRestriction)
+    ) {
+      changed = true;
+    }
+    return changed;
+  }
+
+  function rewritePayload(payload) {
+    if (!isRecord(payload)) return false;
+    let changed = rewritePlayback(payload);
+    if (rewriteLiveContent(payload)) changed = true;
+    if (isRecord(payload.content) && rewriteLiveContent(payload.content)) changed = true;
+    return changed;
+  }
+
+  function hasLiveContent(value) {
+    if (!isRecord(value)) return false;
+    return (
+      PLAYBACK_FIELDS.some(key => key in value) ||
+      Object.keys(value).some(key => !PLAYBACK_FIELD_SET.has(key) && PLAYBACK_FIELD_PATTERN.test(key)) ||
+      'p2pQuality' in value ||
+      'dab' in value ||
+      'livePollingStatus' in value ||
+      'livePollingStatusData' in value ||
+      'livePollingStatusJson' in value
+    );
+  }
+
   // ── fetch 후킹 ─────────────────────────────────────────────────
 
   const rewriteResponse = async (response, rule, requestUrl) => {
     try {
-      if (!response || typeof response.clone !== 'function') return response;
-      const data = await response.clone().json();
+      if (
+        !response ||
+        typeof response.clone !== 'function' ||
+        response.status === 204 ||
+        response.status === 205 ||
+        response.status === 304
+      ) {
+        return response;
+      }
+      if (!isJsonLike(response)) return response;
+
+      const copy = response.clone();
+      let data;
+      if (typeof copy.text === 'function') {
+        const text = await copy.text();
+        if (!text || !text.trim()) return response;
+        data = safeJson(text);
+      } else if (typeof copy.json === 'function') {
+        data = await copy.json();
+      } else {
+        return response;
+      }
+      if (!data || typeof data !== 'object') return response;
+
       capture(response.url || requestUrl, data);
-      const next = rule.mutate ? rule.mutate(data) : data;
+
+      let next;
+      try {
+        next = rule.mutate ? rule.mutate(data) : data;
+      } catch {
+        return response;
+      }
+      if (!next || typeof next !== 'object') return response;
 
       // 본문을 다시 만들면 원본 content-length / content-encoding 은 더 이상 맞지 않는다.
       const headers = new Headers(response.headers);
@@ -183,12 +669,13 @@
       headers.delete('content-encoding');
       headers.set('content-type', 'application/json; charset=utf-8');
 
-      const out = new Response(JSON.stringify(next), {
+      const out = new Response(nativeJsonStringify(next), {
         status: response.status,
         statusText: response.statusText,
         headers: headers,
       });
-      Object.defineProperty(out, 'url', { value: response.url });
+      Object.defineProperty(out, 'url', { value: response.url || requestUrl });
+      stats.networkRewrites++;
       return out;
     } catch {
       // JSON 이 아니거나 opaque 응답이면 손대지 않는다.
@@ -214,7 +701,7 @@
         }
         if (rule.action === 'stub') {
           return Promise.resolve(
-            new Response(JSON.stringify(stubBody(rule)), {
+            new Response(nativeJsonStringify(stubBody(rule)), {
               status: 200,
               statusText: 'OK',
               headers: { 'Content-Type': 'application/json' },
@@ -303,11 +790,26 @@
         xhr.addEventListener('readystatechange', function () {
           if (xhr.readyState !== 4) return;
           try {
+            if (rule.action === 'stub') {
+              const stub = stubBody(rule);
+              patched.set(xhr, { done: true, json: stub, text: nativeJsonStringify(stub) });
+              stats.networkRewrites++;
+              return;
+            }
+
+            const contentType =
+              typeof xhr.getResponseHeader === 'function' ? xhr.getResponseHeader('content-type') : '';
+            if (contentType && !/json|text\/plain/i.test(contentType)) return;
+
             const raw = type === 'json' ? nativeResponse.call(xhr) : nativeResponseText.call(xhr);
             const parsed = typeof raw === 'string' ? safeJson(raw) : raw;
+            if (!parsed || typeof parsed !== 'object') return;
             capture(info.url, parsed);
-            const next = rule.action === 'stub' ? stubBody(rule) : rule.mutate ? rule.mutate(parsed) : parsed;
-            patched.set(xhr, { done: true, json: next, text: JSON.stringify(next) });
+
+            const next = rule.mutate ? rule.mutate(parsed) : parsed;
+            if (!next || typeof next !== 'object') return;
+            patched.set(xhr, { done: true, json: next, text: nativeJsonStringify(next) });
+            stats.networkRewrites++;
           } catch {
             /* 해석 실패 시 원본 응답 유지 */
           }
@@ -316,6 +818,416 @@
         return Reflect.apply(target, thisArg, args);
       },
     });
+  }
+
+  // ── JSON.parse / Response.json 후킹 ───────────────────────────
+
+  function installJsonParseHook() {
+    const descriptor = Object.getOwnPropertyDescriptor(JSON, 'parse');
+    if (!descriptor || typeof descriptor.value !== 'function') return;
+
+    function parse(text, reviver) {
+      const result = Reflect.apply(nativeJsonParse, this, arguments);
+      if (!state.enabled || result === null || typeof result !== 'object') return result;
+      if ('content' in result) {
+        if (!hasLiveContent(result.content)) return result;
+      } else if (!('media' in result) && !('live' in result)) {
+        return result;
+      }
+      try {
+        if (rewritePayload(result)) stats.jsonRewrites++;
+      } catch {
+        /* 재작성 실패 시 원본 유지 */
+      }
+      return result;
+    }
+
+    Object.defineProperty(JSON, 'parse', { ...descriptor, value: parse });
+  }
+
+  function installResponseJsonHook() {
+    const prototype = typeof Response !== 'undefined' && Response.prototype;
+    if (!prototype) return;
+    const descriptor = Object.getOwnPropertyDescriptor(prototype, 'json');
+    if (!descriptor || typeof descriptor.value !== 'function') return;
+    const nativeResponseJson = descriptor.value;
+
+    function json() {
+      const promise = Reflect.apply(nativeResponseJson, this, arguments);
+      const url = this && typeof this.url === 'string' ? this.url : '';
+      if (url && !/^https:\/\/api\.chzzk\.naver\.com\//i.test(url)) return promise;
+      if (!state.enabled) return promise;
+
+      return Promise.resolve(promise).then(result => {
+        if (result === null || typeof result !== 'object') return result;
+        try {
+          if (rewritePayload(result)) stats.jsonRewrites++;
+        } catch {
+          /* 재작성 실패 시 원본 유지 */
+        }
+        return result;
+      });
+    }
+
+    Object.defineProperty(prototype, 'json', { ...descriptor, value: json });
+  }
+
+  // ── service/t 암호화 터널 후킹 ────────────────────────────────
+
+  function bytesOf(source) {
+    if (!source || typeof source !== 'object') return null;
+    try {
+      if (source instanceof ArrayBuffer) return new Uint8Array(source);
+    } catch {
+      /* cross-realm ArrayBuffer */
+    }
+    if (typeof ArrayBuffer !== 'undefined' && ArrayBuffer.isView(source)) {
+      return new Uint8Array(source.buffer, source.byteOffset, source.byteLength);
+    }
+    // 다른 realm(iframe/테스트)에서 만든 ArrayBuffer 는 instanceof 가 실패할 수 있다.
+    if (typeof source.byteLength === 'number') {
+      try {
+        return new Uint8Array(source);
+      } catch {
+        return null;
+      }
+    }
+    return null;
+  }
+
+  function bytesMatch(source, expected, offset) {
+    if (!source || source.byteLength < offset + expected.byteLength) return false;
+    for (let index = 0; index < expected.byteLength; index++) {
+      if (source[offset + index] !== expected[index]) return false;
+    }
+    return true;
+  }
+
+  function isTunnelAlgorithm(algorithm) {
+    if (!isRecord(algorithm) || !TUNNEL_LABEL_BYTES) return false;
+    const aad = bytesOf(algorithm.additionalData);
+    if (!aad || aad.byteLength !== 40) return false;
+    const labelLength = (aad[0] << 8) | aad[1];
+    if (labelLength !== TUNNEL_LABEL_BYTES.byteLength || !bytesMatch(aad, TUNNEL_LABEL_BYTES, 2)) return false;
+    const iv = bytesOf(algorithm.iv);
+    return (
+      String(algorithm.name || '').toUpperCase() === 'AES-GCM' &&
+      iv !== null &&
+      iv.byteLength === 12 &&
+      (algorithm.tagLength === undefined || algorithm.tagLength === 128)
+    );
+  }
+
+  function findMethodDescriptor(object, key) {
+    let current = object;
+    while (current) {
+      const descriptor = Object.getOwnPropertyDescriptor(current, key);
+      if (descriptor) return { owner: current, descriptor: descriptor };
+      current = Object.getPrototypeOf(current);
+    }
+    return null;
+  }
+
+  function rewriteTunnelPlaintext(buffer) {
+    const bytes = bytesOf(buffer);
+    if (!bytes || !bytes.byteLength || bytes.byteLength > MAX_TUNNEL_JSON_BYTES) return buffer;
+    if (!utf8Decoder || !utf8Encoder) return buffer;
+
+    try {
+      const text = utf8Decoder.decode(bytes);
+      const jsonText = text.charCodeAt(0) === 0xfeff ? text.slice(1) : text;
+      if (!/^[\[{]/.test(jsonText.trimStart())) return buffer;
+
+      const payload = nativeJsonParse(jsonText);
+      let changed = pruneAdSchedule(payload);
+      if (rewritePayload(payload)) changed = true;
+      if (!changed) return buffer;
+      stats.tunnelRewrites++;
+      return utf8Encoder.encode(nativeJsonStringify(payload)).buffer;
+    } catch {
+      return buffer;
+    }
+  }
+
+  function installTunnelHook() {
+    if (!utf8Decoder || !utf8Encoder) return;
+    const subtle = window.crypto && window.crypto.subtle;
+    if (!subtle || typeof subtle.decrypt !== 'function') return;
+
+    const found = findMethodDescriptor(subtle, 'decrypt');
+    if (!found || typeof found.descriptor.value !== 'function') return;
+    const nativeDecrypt = found.descriptor.value;
+
+    function decrypt(algorithm) {
+      const targeted = isTunnelAlgorithm(algorithm);
+      if (targeted) stats.tunnelDecrypts++;
+      const promise = Reflect.apply(nativeDecrypt, this, arguments);
+      if (!targeted || !state.enabled) return promise;
+      return Promise.resolve(promise).then(rewriteTunnelPlaintext);
+    }
+
+    Object.defineProperty(found.owner, 'decrypt', { ...found.descriptor, value: decrypt });
+  }
+
+  // ── 광고 차단 감지·재생 건너뛰기 ──────────────────────────────
+
+  function defineGlobalSignal(name, setter) {
+    if (Object.prototype.hasOwnProperty.call(Object.prototype, name)) return false;
+    try {
+      Object.defineProperty(Object.prototype, name, {
+        configurable: true,
+        get() {
+          return undefined;
+        },
+        set(value) {
+          setter.call(this, value);
+        },
+      });
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  function setOwnValue(target, key, value) {
+    Object.defineProperty(target, key, {
+      value: value,
+      configurable: true,
+      enumerable: true,
+      writable: true,
+    });
+  }
+
+  function installPlaybackSignalGuards() {
+    // 광고 차단으로 Veta 요청이 실패했을 때 플레이어가 src 를 지우는 상태 할당을 막는다.
+    defineGlobalSignal(AD_SIGNAL_REJECTION, function (value) {
+      if (value === AD_SIGNAL_REJECTION) setOwnValue(this, AD_SIGNAL_REJECTION, value);
+    });
+
+    // 플레이어가 등록하는 광고 완료 콜백을 잡아 두었다가 광고 영상을 즉시 넘길 때 쓴다.
+    defineGlobalSignal(AD_SIGNAL_ADVANCE, function (value) {
+      if (Array.isArray(value)) playbackAdvanceListeners = value;
+      setOwnValue(this, AD_SIGNAL_ADVANCE, value);
+    });
+  }
+
+  function isAdBaitElement(element) {
+    const classList = element && element.classList;
+    if (!classList) return false;
+    const className = element.getAttribute ? element.getAttribute('class') || '' : '';
+    const cached = adBaitCache.get(element);
+    if (cached && cached.className === className) return cached.matches;
+
+    let matches = false;
+    for (const name of classList) {
+      if (AD_BAIT_CLASSES.has(name)) {
+        matches = true;
+        break;
+      }
+    }
+    adBaitCache.set(element, { className: className, matches: matches });
+    return matches;
+  }
+
+  function visibleStyle(style) {
+    return new Proxy(style, {
+      get(target, key) {
+        if (key === 'display') return 'block';
+        if (key === 'visibility') return 'visible';
+        if (key === 'opacity') return '1';
+        if (key === 'getPropertyValue') {
+          return property => {
+            if (property === 'display') return 'block';
+            if (property === 'visibility') return 'visible';
+            if (property === 'opacity') return '1';
+            return target.getPropertyValue(property);
+          };
+        }
+        const value = Reflect.get(target, key, target);
+        return typeof value === 'function' ? value.bind(target) : value;
+      },
+    });
+  }
+
+  function installAdBaitHook() {
+    const found = findMethodDescriptor(window, 'getComputedStyle');
+    if (!found || typeof found.descriptor.value !== 'function') return;
+    const nativeGetComputedStyle = found.descriptor.value;
+
+    function getComputedStyle(element) {
+      const style = Reflect.apply(nativeGetComputedStyle, this, arguments);
+      if (!state.enabled || !isAdBaitElement(element)) return style;
+      stats.baitQueries++;
+      return visibleStyle(style);
+    }
+
+    Object.defineProperty(found.owner, 'getComputedStyle', { ...found.descriptor, value: getComputedStyle });
+  }
+
+  function isAuxiliaryVideo(video) {
+    return video instanceof HTMLVideoElement && Boolean(video.closest(AUXILIARY_VIDEO_SELECTOR));
+  }
+
+  function prepareAdVideo(video) {
+    if (!state.enabled || !isAuxiliaryVideo(video)) return;
+
+    let aux = auxiliaryVideoState.get(video);
+    if (!aux) {
+      aux = { source: '', listenersCalled: false, bound: false };
+      auxiliaryVideoState.set(video, aux);
+    }
+    if (!aux.bound) {
+      aux.bound = true;
+      video.addEventListener('timeupdate', () => prepareAdVideo(video));
+    }
+
+    const source = video.currentSrc || video.src || '';
+    if (source && source !== aux.source) {
+      aux.source = source;
+      aux.listenersCalled = false;
+      stats.adVideos++;
+    }
+
+    try {
+      video.muted = true;
+      video.defaultMuted = true;
+      video.volume = 0;
+    } catch {
+      /* noop */
+    }
+    try {
+      video.defaultPlaybackRate = 16;
+      video.playbackRate = 16;
+    } catch {
+      /* noop */
+    }
+
+    const duration = Number(video.duration);
+    if (Number.isFinite(duration) && duration > 0.1 && duration <= 300) {
+      try {
+        if (video.currentTime < duration - 0.1) video.currentTime = Math.max(0, duration - 0.05);
+      } catch {
+        /* noop */
+      }
+    }
+
+    if (video.paused && video.readyState >= 2) {
+      try {
+        const promise = video.play();
+        if (promise && typeof promise.catch === 'function') promise.catch(() => {});
+      } catch {
+        /* noop */
+      }
+    }
+
+    if (
+      source &&
+      !aux.listenersCalled &&
+      Array.isArray(playbackAdvanceListeners) &&
+      playbackAdvanceListeners.length > 0
+    ) {
+      aux.listenersCalled = true;
+      const listeners = playbackAdvanceListeners.slice();
+      enqueueMicrotask(() => {
+        if (!state.enabled || !isAuxiliaryVideo(video)) return;
+        for (const listener of listeners) {
+          try {
+            listener();
+          } catch {
+            /* noop */
+          }
+        }
+        stats.adSkips++;
+      });
+    }
+  }
+
+  function installAdPlaybackMock() {
+    if (typeof document === 'undefined' || typeof HTMLVideoElement === 'undefined') return;
+
+    const handler = event => {
+      if (event.target instanceof HTMLVideoElement) prepareAdVideo(event.target);
+    };
+    for (const type of ['play', 'playing', 'loadedmetadata', 'durationchange']) {
+      document.addEventListener(type, handler, true);
+    }
+
+    const scan = () => {
+      for (const container of document.querySelectorAll(AUXILIARY_VIDEO_SELECTOR)) {
+        if (container instanceof HTMLVideoElement) prepareAdVideo(container);
+        for (const video of container.querySelectorAll('video')) prepareAdVideo(video);
+      }
+    };
+    if (document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', scan, { once: true });
+    } else {
+      scan();
+    }
+  }
+
+  function installAdStyle() {
+    if (typeof document === 'undefined') return;
+    const style = document.createElement('style');
+    style.id = 'czp-ad-skip-style';
+
+    const on = 'html[data-czp-ad-skip="on"]';
+    const hiddenSelectors = [AUXILIARY_VIDEO_SELECTOR, AUXILIARY_UI_SELECTOR]
+      .join(',')
+      .split(',')
+      .map(selector => on + ' ' + selector.trim())
+      .join(',\n');
+
+    style.textContent = `
+${hiddenSelectors},
+${on} [data-nlog-area="ad_blocking_info_layer"],
+${on} [data-nlog-area^="ad_blocking_"] {
+  position: fixed !important;
+  inset: auto auto 0 0 !important;
+  width: 1px !important;
+  height: 1px !important;
+  min-width: 0 !important;
+  min-height: 0 !important;
+  opacity: 0 !important;
+  visibility: hidden !important;
+  pointer-events: none !important;
+  clip-path: inset(100%) !important;
+  contain: strict !important;
+}
+
+${on} #home_banner,
+${on} #live_end_banner,
+${on} #vod_end_banner,
+${on} #live_rs_banner,
+${on} #vod_rs_banner {
+  display: none !important;
+  min-height: 0 !important;
+}
+`;
+
+    const attach = () => {
+      if (style.isConnected) return true;
+      const parent = document.head || document.documentElement;
+      if (!parent) return false;
+      parent.appendChild(style);
+      applyRootState();
+      return true;
+    };
+    if (!attach() && typeof MutationObserver === 'function') {
+      const observer = new MutationObserver(() => {
+        if (attach()) observer.disconnect();
+      });
+      observer.observe(document, { childList: true });
+    }
+  }
+
+  function applyRootState() {
+    try {
+      if (document.documentElement) {
+        document.documentElement.setAttribute('data-czp-ad-skip', state.enabled ? 'on' : 'off');
+      }
+    } catch {
+      /* noop */
+    }
   }
 
   // ── 진단 (Windows GRID 문제 분석용) ───────────────────────────
@@ -356,7 +1268,7 @@
       return performance
         .getEntriesByType('resource')
         .map(entry => entry.name)
-        .filter(name => /m3u8|p2p|grid|playback|manifest/i.test(name))
+        .filter(name => /m3u8|p2p|grid|playback|manifest|service\/t|live-detail/i.test(name))
         .slice(-40)
         .map(name => name.slice(0, 300));
     } catch {
@@ -372,7 +1284,7 @@
     const video = document.querySelector('video');
     return JSON.stringify(
       {
-        version: 1,
+        version: 2,
         at: new Date().toISOString(),
         href: location.href,
         platform: navigator.platform,
@@ -388,7 +1300,12 @@
               duration: video.duration,
             }
           : null,
-        adSkip: { enabled: state.enabled, rules: RULES.map(rule => rule.label), hits: state.hits },
+        adSkip: {
+          enabled: state.enabled,
+          rules: RULES.map(rule => rule.label),
+          hits: state.hits,
+          stats: { ...stats },
+        },
         captured: captured,
         grid: collectGridEvidence(),
         resources: collectResources(),
@@ -406,11 +1323,13 @@
     const data = event.data;
     if (!data || data.source !== 'czp-ad-skip') return;
     state.enabled = data.enabled !== false;
+    applyRootState();
   });
 
   window.__czpAdSkip = {
     setEnabled(value) {
       state.enabled = value !== false;
+      applyRootState();
     },
     isEnabled() {
       return state.enabled;
@@ -421,8 +1340,35 @@
     rules() {
       return RULES.map(rule => rule.label);
     },
+    stats() {
+      return { ...stats };
+    },
   };
 
-  installFetchHook();
-  installXhrHook();
+  const install = (label, fn) => {
+    try {
+      fn();
+    } catch (error) {
+      if (window.__czpAdSkipDebug) console.warn('[czp:ad-skip]', label, error);
+    }
+  };
+
+  applyRootState();
+  install('style', installAdStyle);
+  install('playback signal guards', installPlaybackSignalGuards);
+  install('json hook', installJsonParseHook);
+  install('response hook', installResponseJsonHook);
+  install('tunnel hook', installTunnelHook);
+  install('fetch hook', installFetchHook);
+  install('xhr hook', installXhrHook);
+  install('ad bait hook', installAdBaitHook);
+  install('ad playback mock', installAdPlaybackMock);
+  applyRootState();
+
+  // ISOLATED world 로더가 이미 설정을 읽었을 수도 있으므로 현재 값을 한 번 요청한다.
+  try {
+    window.postMessage({ source: 'czp-ad-skip-request' }, '*');
+  } catch {
+    /* noop */
+  }
 })();

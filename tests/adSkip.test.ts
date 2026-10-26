@@ -1,8 +1,13 @@
-import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+import { addMainWorldAdSkipContentScript } from '../scripts/mainWorldContentScript';
 
 const source = readFileSync(resolve(process.cwd(), 'public/ad-skip.js'), 'utf8');
+const nativeJsonParse = JSON.parse;
+const nativeGetComputedStyle = window.getComputedStyle.bind(window);
 
 /** jsdom 에는 fetch/Response/Headers 가 없으므로 테스트용 최소 구현을 쓴다. */
 class TestHeaders {
@@ -50,10 +55,16 @@ class TestResponse {
     return new TestResponse(this.body, { status: this.status, statusText: this.statusText, headers: this.headers });
   }
 
+  async text() {
+    return this.body;
+  }
+
   async json() {
-    return JSON.parse(this.body);
+    return nativeJsonParse(this.body);
   }
 }
+
+const nativeTestResponseJson = TestResponse.prototype.json;
 
 const jsonResponse = (value: unknown) =>
   new TestResponse(JSON.stringify(value), { headers: new TestHeaders({ 'content-type': 'application/json' }) });
@@ -63,9 +74,15 @@ type AdSkipApi = {
   isEnabled: () => boolean;
   hits: () => Array<{ label: string; url: string }>;
   rules: () => string[];
+  stats: () => Record<string, number>;
 };
 
 const adSkip = () => (window as unknown as { __czpAdSkip: AdSkipApi }).__czpAdSkip;
+
+const toBase64Url = (text: string) =>
+  Buffer.from(text, 'utf8').toString('base64').replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+
+const p2pPathFor = (directUrl: string) => `/p2p/play?cdn_url=${encodeURIComponent(toBase64Url(directUrl))}`;
 
 /** 각 테스트마다 새 fetch 목 위에 훅을 다시 설치한다. */
 function install(fetchMock: ReturnType<typeof vi.fn>) {
@@ -73,6 +90,20 @@ function install(fetchMock: ReturnType<typeof vi.fn>) {
   delete w.__czpAdSkipInstalled;
   delete w.__czpAdSkip;
   w.fetch = fetchMock;
+
+  // 이전 테스트에서 설치한 훅을 원래 함수로 되돌린 뒤 새로 설치한다.
+  JSON.parse = nativeJsonParse;
+  Object.defineProperty(TestResponse.prototype, 'json', {
+    configurable: true,
+    writable: true,
+    value: nativeTestResponseJson,
+  });
+  Object.defineProperty(window, 'getComputedStyle', {
+    configurable: true,
+    writable: true,
+    value: nativeGetComputedStyle,
+  });
+
   (globalThis as unknown as Record<string, unknown>).Headers = TestHeaders;
   (globalThis as unknown as Record<string, unknown>).Response = TestResponse;
   new Function(source).call(window);
@@ -86,6 +117,10 @@ describe('광고 차단 스크립트', () => {
     install(fetchMock);
   });
 
+  afterEach(() => {
+    document.body.innerHTML = '';
+  });
+
   it('live-detail 응답에 skipPreRollAd/dab 를 주입한다', async () => {
     fetchMock.mockResolvedValue(jsonResponse({ content: { skipPreRollAd: false, dab: true, title: '테스트' } }));
 
@@ -94,6 +129,149 @@ describe('광고 차단 스크립트', () => {
 
     expect(fetchMock).toHaveBeenCalledTimes(1);
     expect(body.content).toEqual({ skipPreRollAd: true, dab: false, title: '테스트' });
+  });
+
+  it('live-detail 의 중첩 재생 정보에서 P2P/화질 제한/광고 플래그를 제거한다', async () => {
+    const directUrl = 'https://nvelop-livecloud.pstatic.net/live/1080p.m3u8?max-bitrate=6000000&token=abc';
+    const playback = {
+      meta: { p2p: true },
+      media: [
+        {
+          path: 'https://nvelop-livecloud.pstatic.net/media/720p.m3u8?max-bitrate=3000000',
+          encodingTrack: [
+            {
+              path: 'https://nvelop-livecloud.pstatic.net/track/1080p.m3u8?max-bitrate=6000000',
+              p2pPath: p2pPathFor(directUrl),
+              p2pPathUrlEncoding: 'base64',
+            },
+            { p2pPath: '/p2p/broken?cdn_url=not-a-url' },
+          ],
+        },
+      ],
+      live: { path: 'https://nvelop-livecloud.pstatic.net/live/1080p.m3u8?max-bitrate=6000000' },
+      api: [
+        { name: 'p2p-api', path: '/p2p/api' },
+        { name: 'ok', path: '/ok' },
+      ],
+      livePollingStatusJson: JSON.stringify({ status: 'PLAYABLE_LOW_RESOLUTION', trafficThrottling: 123 }),
+    };
+    fetchMock.mockResolvedValue(
+      jsonResponse({
+        content: {
+          dab: true,
+          p2pQuality: ['1080p'],
+          livePlaybackJson: JSON.stringify(playback),
+        },
+      }),
+    );
+
+    const response = await window.fetch('https://api.chzzk.naver.com/service/v1/live-detail?channelId=abc');
+    const body = await (response as unknown as TestResponse).json();
+    const content = body.content;
+    const next = JSON.parse(content.livePlaybackJson);
+
+    expect(content.dab).toBe(false);
+    expect(content.p2pQuality).toEqual([]);
+    expect(next.meta).toEqual({ p2p: false });
+    expect(next.media[0].path).toBe('https://nvelop-livecloud.pstatic.net/media/720p.m3u8');
+    expect(next.media[0].encodingTrack).toHaveLength(1);
+    expect(next.media[0].encodingTrack[0].path).toBe('https://nvelop-livecloud.pstatic.net/live/1080p.m3u8?token=abc');
+    expect(next.media[0].encodingTrack[0].p2pPath).toBeUndefined();
+    expect(next.media[0].encodingTrack[0].p2pPathUrlEncoding).toBeUndefined();
+    expect(next.live.path).toBe('https://nvelop-livecloud.pstatic.net/live/1080p.m3u8');
+    expect(next.api).toEqual([{ name: 'ok', path: '/ok' }]);
+    expect(next.livePollingStatusJson).toBe(JSON.stringify({ status: 'PLAYABLE', trafficThrottling: -1 }));
+    expect(adSkip().stats().directTracks).toBeGreaterThan(0);
+    expect(adSkip().stats().droppedTracks).toBe(1);
+  });
+
+  it('JSON.parse 로 들어온 livePlaybackJson 도 재작성한다', () => {
+    const raw = JSON.stringify({
+      content: {
+        livePlaybackJson: JSON.stringify({
+          media: [
+            {
+              encodingTrack: [
+                {
+                  p2pPath: p2pPathFor('https://nvelop-livecloud.pstatic.net/live/1080p.m3u8?max-bitrate=6000000'),
+                },
+              ],
+            },
+          ],
+        }),
+      },
+    });
+
+    const parsed = JSON.parse(raw);
+    const playback = JSON.parse(parsed.content.livePlaybackJson);
+    expect(parsed.content.livePlaybackJson).not.toContain('p2pPath');
+    expect(playback.media[0].encodingTrack[0].path).toBe('https://nvelop-livecloud.pstatic.net/live/1080p.m3u8');
+  });
+
+  it('설정을 끄면 JSON.parse 재작성도 멈춘다', () => {
+    adSkip().setEnabled(false);
+    const raw = JSON.stringify({
+      content: {
+        livePlaybackJson: JSON.stringify({ media: [{ encodingTrack: [{ p2pPath: '/p2p/x' }] }] }),
+      },
+    });
+
+    const parsed = JSON.parse(raw);
+    expect(parsed.content.livePlaybackJson).toContain('p2pPath');
+  });
+
+  it('service/t 복호화 평문의 광고 스케줄과 P2P 정보를 재작성한다', async () => {
+    const payload = {
+      content: {
+        videoAdScheduleId: 'ad-1',
+        adBreaks: [{ id: 1 }],
+        ads: [{ id: 2 }],
+        livePlaybackJson: JSON.stringify({
+          media: [
+            {
+              encodingTrack: [
+                {
+                  p2pPath: p2pPathFor('https://nvelop-livecloud.pstatic.net/live/1080p.m3u8?max-bitrate=6000000'),
+                },
+              ],
+            },
+          ],
+        }),
+      },
+    };
+    const plaintext = new TextEncoder().encode(JSON.stringify(payload)).buffer;
+    const decrypt = vi.fn(async () => plaintext);
+    const originalCrypto = Object.getOwnPropertyDescriptor(window, 'crypto');
+    Object.defineProperty(window, 'crypto', {
+      configurable: true,
+      value: { subtle: { decrypt } },
+    });
+
+    try {
+      install(fetchMock);
+      const label = new TextEncoder().encode('gfp-tunnel-response-v1');
+      const aad = new Uint8Array(40);
+      aad[1] = label.length;
+      aad.set(label, 2);
+
+      const result = await window.crypto.subtle.decrypt(
+        { name: 'AES-GCM', iv: new Uint8Array(12), additionalData: aad, tagLength: 128 },
+        {},
+        new Uint8Array([1, 2, 3]),
+      );
+      const body = JSON.parse(new TextDecoder().decode(result));
+      const playback = JSON.parse(body.content.livePlaybackJson);
+
+      expect(body.content.videoAdScheduleId).toBeUndefined();
+      expect(body.content.adBreaks).toEqual([]);
+      expect(body.content.ads).toEqual([]);
+      expect(playback.media[0].encodingTrack[0].path).toBe('https://nvelop-livecloud.pstatic.net/live/1080p.m3u8');
+      expect(adSkip().stats().tunnelDecrypts).toBe(1);
+      expect(adSkip().stats().tunnelRewrites).toBe(1);
+    } finally {
+      if (originalCrypto) Object.defineProperty(window, 'crypto', originalCrypto);
+      else delete (window as unknown as Record<string, unknown>).crypto;
+    }
   });
 
   it('ad-polling 은 네트워크 호출 없이 스텁 응답을 준다', async () => {
@@ -141,6 +319,7 @@ describe('광고 차단 스크립트', () => {
 
   it('Veta 광고 요청은 메서드와 무관하게 차단한다', async () => {
     await expect(window.fetch('https://nam.veta.naver.com/gfp/v1?u=p_chzzk_live')).rejects.toBeInstanceOf(TypeError);
+    await expect(window.fetch('https://nam.veta.naver.com/v1/unknown-ad-path')).rejects.toBeInstanceOf(TypeError);
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
@@ -160,6 +339,7 @@ describe('광고 차단 스크립트', () => {
     await new Promise(resolve => setTimeout(resolve, 0));
 
     expect(adSkip().isEnabled()).toBe(false);
+    expect(document.documentElement.getAttribute('data-czp-ad-skip')).toBe('off');
   });
 
   it('배너 XHR 은 네트워크로 나가지 않고 error 이벤트를 발생시킨다', async () => {
@@ -173,8 +353,118 @@ describe('광고 차단 스크립트', () => {
     expect(onError).toHaveBeenCalledTimes(1);
   });
 
+  it('ad-polling XHR 은 스텁 본문을 돌려준다', () => {
+    class FakeXhr extends EventTarget {
+      readyState = 0;
+      responseType = '';
+      open() {
+        this.readyState = 1;
+      }
+      send() {
+        this.readyState = 4;
+        this.dispatchEvent(new Event('readystatechange'));
+      }
+      getResponseHeader() {
+        return 'application/json';
+      }
+    }
+    Object.defineProperty(FakeXhr.prototype, 'responseText', { configurable: true, get: () => '' });
+    Object.defineProperty(FakeXhr.prototype, 'response', { configurable: true, get: () => null });
+
+    const w = window as unknown as Record<string, unknown>;
+    const originalXhr = w.XMLHttpRequest;
+    w.XMLHttpRequest = FakeXhr;
+    try {
+      install(fetchMock);
+      const xhr = new XMLHttpRequest();
+      xhr.open('GET', '/service/v1/ad-polling');
+      xhr.send();
+
+      expect(JSON.parse(xhr.responseText)).toEqual({ code: 200, message: null, content: null });
+    } finally {
+      w.XMLHttpRequest = originalXhr;
+    }
+  });
+
+  it('BOM 이 붙은 JSON 응답도 재작성한다', async () => {
+    fetchMock.mockResolvedValue(
+      new TestResponse('\uFEFF' + JSON.stringify({ content: { skipPreRollAd: false, dab: true } }), {
+        headers: new TestHeaders({ 'content-type': 'application/json' }),
+      }),
+    );
+
+    const response = await window.fetch('https://api.chzzk.naver.com/service/v1/live-detail');
+    const body = await (response as unknown as TestResponse).json();
+
+    expect(body.content).toEqual({ skipPreRollAd: true, dab: false });
+  });
+
+  it('광고 차단 감지용 클래스는 보이는 것처럼 응답한다', () => {
+    const element = document.createElement('div');
+    element.className = 'banner_ad_wrapper';
+    element.style.display = 'none';
+    document.body.appendChild(element);
+
+    const style = window.getComputedStyle(element);
+    expect(style.display).toBe('block');
+    expect(style.getPropertyValue('display')).toBe('block');
+  });
+
+  it('광고 보조 영상을 음소거하고 끝으로 이동시킨다', async () => {
+    const container = document.createElement('div');
+    container.setAttribute('data-role', 'imaAdContainerEl');
+    const video = document.createElement('video');
+    let currentTime = 0;
+    Object.defineProperty(video, 'currentTime', {
+      configurable: true,
+      get: () => currentTime,
+      set: value => {
+        currentTime = value;
+      },
+    });
+    Object.defineProperty(video, 'duration', { configurable: true, value: 12 });
+    Object.defineProperty(video, 'paused', { configurable: true, value: true });
+    Object.defineProperty(video, 'readyState', { configurable: true, value: 4 });
+    const play = vi.fn(() => Promise.resolve());
+    Object.defineProperty(video, 'play', { configurable: true, value: play });
+
+    container.appendChild(video);
+    document.body.appendChild(container);
+    video.dispatchEvent(new Event('play'));
+    await new Promise(resolve => setTimeout(resolve, 0));
+
+    expect(video.muted).toBe(true);
+    expect(video.volume).toBe(0);
+    expect(video.playbackRate).toBe(16);
+    expect(currentTime).toBeCloseTo(11.95);
+    expect(play).toHaveBeenCalled();
+  });
+
   it('규칙 목록은 7개다', () => {
     expect(adSkip().rules()).toHaveLength(7);
+  });
+
+  it('빌드 manifest 에 MAIN world ad-skip 정적 항목을 추가한다', () => {
+    const directory = mkdtempSync(join(tmpdir(), 'czp-manifest-'));
+    const manifestPath = join(directory, 'manifest.json');
+    writeFileSync(manifestPath, JSON.stringify({ content_scripts: [{ js: ['assets/adSkipLoader.ts-loader.js'] }] }));
+
+    try {
+      addMainWorldAdSkipContentScript(manifestPath);
+      addMainWorldAdSkipContentScript(manifestPath);
+
+      const manifest = JSON.parse(readFileSync(manifestPath, 'utf8'));
+      const entries = manifest.content_scripts.filter(
+        (script: { js?: string[] }) => Array.isArray(script.js) && script.js.includes('ad-skip.js'),
+      );
+
+      expect(entries).toHaveLength(1);
+      expect(entries[0].run_at).toBe('document_start');
+      expect(entries[0].world).toBe('MAIN');
+      expect(entries[0].all_frames).toBe(true);
+    } finally {
+      rmSync(directory, { recursive: true, force: true });
+    }
   });
 
   it('진단 덤프에 플랫폼·규칙·재생 응답이 포함된다', async () => {
@@ -186,6 +476,7 @@ describe('광고 차단 스크립트', () => {
 
     expect(typeof data.platform).toBe('string');
     expect(data.adSkip.rules).toHaveLength(7);
+    expect(data.adSkip.stats.networkRewrites).toBeGreaterThan(0);
     expect(data.captured).toHaveLength(1);
     expect(data.captured[0].url).toContain('live-detail');
   });

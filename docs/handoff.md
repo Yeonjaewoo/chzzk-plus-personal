@@ -1,7 +1,7 @@
 # 작업 인계 노트 (Handoff)
 
 새 세션/새 PC에서 이어서 작업할 때 이 파일부터 읽는다.
-최종 갱신: 2026-10-26
+최종 갱신: 2026-10-27
 
 ## 1. 프로젝트
 
@@ -15,7 +15,7 @@
 | 우선순위   | 기능                                    | 상태                                |
 | ---------- | --------------------------------------- | ----------------------------------- |
 | 절대 1순위 | 광고 차단                               | 구현 완료, 실사이트 검증 대기       |
-| 절대 1순위 | 그리드 우회 (Windows 1080p)             | 진단 대기                           |
+| 절대 1순위 | 그리드 우회 (Windows 1080p)             | 구현 완료, 실사이트 검증 대기       |
 | 필수       | 자동 통나무 수집                        | 구현 완료, 실사이트 검증 대기       |
 | 필수       | 녹화                                    | 구현 완료, 실사이트 검증 대기       |
 | 필수       | 스크린샷                                | 구현 완료, 실사이트 검증 대기       |
@@ -36,6 +36,7 @@
 | `1b24d2b` | 시작 화질 고정 (localStorage 사전 주입)   |
 | `2034978` | 화질 고정 문서·검증 절차                  |
 | `7731ace` | GitHub Actions 릴리스 zip 자동화          |
+| `(이번)`  | 광고·GRID 재작성 고도화 (v2.0.9)          |
 
 ### 릴리스 zip 자동화 (`.github/workflows/build-release.yml`)
 
@@ -47,14 +48,37 @@
   `chrome://extensions`에 로드하면 된다. Git·Node 설치가 필요 없다.
 - 비공개 저장소라서 GitHub 로그인이 필요하다. `workflow_dispatch`로 수동 실행할 수도 있다.
 
-### 광고 차단 (`public/ad-skip.js`)
+### 광고 차단·GRID 우회 (`public/ad-skip.js`)
 
-- MAIN world, `document_start`, `all_frames`. `src/adSkipLoader.ts`가 주입 + 설정 전달.
-- fetch / XHR 후킹. 7개 규칙: 배너, Veta(`gfp|call|vas|openrtb` 전체 메서드), `ad-polling` 스텁,
-  `service/t` 광고 스케줄 제거, `live-detail`/`live-status`(`skipPreRollAd`, `dab`),
-  `display-status` 스텁, `my-info` 광고 플래그 제거.
+- MAIN world, `document_start`, `all_frames`. CRXJS의 MAIN world 로더는
+  `chrome.runtime.getURL`을 쓰므로 페이지에서 동작하지 않는다. 그래서
+  `scripts/mainWorldContentScript.ts`가 **빌드 마지막에** `dist/manifest.json`에
+  정적 `ad-skip.js` content script(`world: "MAIN"`)를 추가한다. 이 방식은 페이지의
+  첫 스크립트보다 먼저 후킹을 설치해 초기 `live-detail` 요청도 놓치지 않는다.
+- `src/adSkipLoader.ts`는 `chrome.storage` 설정만 postMessage로 전달하고,
+  MAIN 스크립트의 상태 요청에 응답한다.
+- fetch / XHR / `JSON.parse` / `Response.prototype.json` 후킹. 7개 URL 규칙:
+  배너, Veta(`gfp|call|vas|openrtb` 전체 메서드), `ad-polling` 스텁,
+  `service/t`·`live-detail`/`live-status` 광고·GRID 재작성, `display-status` 스텁,
+  `my-info` 광고 플래그 제거.
+- **GRID 우회**: `livePlaybackJson` 안의 `p2pPath`에서 `cdn_url`(URL-safe base64)을
+  디코딩해 `pstatic.net`/`navercdn.com` 직접 CDN URL로 바꾸고, `max-bitrate`를 제거한다.
+  `p2p`/`p2pPath`/`p2pPathUrlEncoding`/`p2pQuality` 메타데이터를 제거하고
+  `meta.p2p=false`, `p2pQuality=[]`, `dab=false`로 설정한다. 직접 CDN이 없고 `path`도
+  없는 P2P 전용 트랙은 버린다. `PLAYABLE_LOW_RESOLUTION`/`FORCE_LOW_RESOLUTION`은
+  `PLAYABLE`로 바꾸고 `trafficThrottling=-1`로 되돌린다.
+- **암호화 `service/t`**: `crypto.subtle.decrypt`를 후킹해
+  `gfp-tunnel-response-v1`(AAD 40바이트, AES-GCM, IV 12바이트, tag 128) 평문을
+  복호화 직후 재작성한다. fetch/XHR만으로는 암호화 응답을 건드릴 수 없던 문제를 해결한다.
+- **광고 재생**: IMA/구글 광고 영상 컨테이너를 찾아 음소거·16배속·끝으로 이동시키고,
+  플레이어의 `ui_ad_skip` 콜백이 있으면 즉시 호출한다. Veta 요청 차단으로 플레이어가
+  `AD_NOT_DISPLAYED` 상태에서 `src`를 지우는 할당은 막는다. 광고 차단 감지용
+  `getComputedStyle` 베이트 클래스도 보이는 것처럼 응답한다.
 - 설정 키 `czp-ad-skip` (기본 ON). 설정 UI → **광고·화질**.
-- 진단: `window.__czpDiagnose()` → JSON 문자열. 최근 재생 응답 3개 캡처 포함.
+- 진단: `window.__czpDiagnose()` → JSON 문자열. 최근 재생 응답 3개 원본과
+  `adSkip.stats`(직접 트랙 수, 버린 트랙 수, 터널 재작성 수, 광고 영상/스킵 수) 포함.
+- GRID/광고 재작성 규칙 일부는 `Chzzk P2P Bypass v2.1.3.261012.1`
+  (NoCompromise, MIT, Greasy Fork 565645)를 참고해 이식했다. 원작자 표기는 유지한다.
 
 ### 녹화·스크린샷 (`src/feature/recordCapture.ts`)
 
@@ -110,7 +134,8 @@
 - 라이브 스트림: `livecloud.pstatic.net` HLS. `1080p/720p/480p/360p` 변형 제공.
 - 플레이어 설정 메뉴에 1080p(원본) 60fps가 정상 노출됨.
 - 광고: `nam.veta.naver.com`(gfp/call/vas), `siape.veta.naver.com/openrtb`,
-  **Google IMA**(`imasdk.googleapis.com`, `s0.2mdn.net`)도 로드됨. IMA는 아직 차단하지 않음(관찰 단계).
+  **Google IMA**(`imasdk.googleapis.com`, `s0.2mdn.net`)도 로드됨. Veta는 요청 단계에서
+  차단하고, IMA/보조 광고 영상은 네트워크 차단 대신 음소거·16배속·끝 이동으로 넘긴다.
 - Windows에서는 1080p 선택 시 **GRID 프로그램 설치 팝업**이 뜨고 재생이 멈춘다고 함.
   macOS에서는 재현되지 않음 → OS 기반 분기로 추정.
 - 플레이어 시작 화질은 localStorage `live-player-video-track`으로 복원된다.
@@ -122,8 +147,12 @@
 
 ## 5. 다음 작업
 
-1. **Windows GRID 진단 수집** — `docs/grid-diagnosis.md` 절차대로 `copy(__czpDiagnose())` 실행 후 JSON 확보.
-2. 받은 JSON의 `captured`에서 GRID/P2P 필드 확인 → `ad-skip.js`에 제거 규칙 추가.
+1. **Windows 실기기 검증 (v2.0.9)** — 광고 차단 + 1080p GRID 우회.
+   - `chrome://extensions`에서 확장 새로고침 후 치지직 탭 완전 새로고침.
+   - 설정 → **광고·화질**에서 광고 차단 ON, 시작 화질 1080p로 시험.
+   - 광고가 나오면 `copy(__czpDiagnose())`로 `adSkip.stats`/`captured` 확보.
+   - GRID 팝업이 뜨면 `docs/grid-diagnosis.md` 절차로 JSON 확보.
+2. 받은 JSON의 `captured`에서 `p2pPath`/`cdn_url`/`service/t` 필드 확인 → 추가 규칙.
 3. **화질 고정 확장 설치 상태 확인** — 설정 ON + 720p → 새로고침 → `videoHeight` 확인.
    시작 화질만 고정하므로, 재생 중 자동 재적용이 필요하면 별도 작업으로 추가한다.
 4. **녹화·스크린샷·자동 통나무 실사이트 검증** — 아래 7-1, 7-2 절차.
@@ -133,7 +162,8 @@
 
 | 경로                                                    | 역할                                           |
 | ------------------------------------------------------- | ---------------------------------------------- |
-| `public/ad-skip.js`                                     | 광고 차단 + GRID 진단 수집기 (MAIN world)      |
+| `public/ad-skip.js`                                     | 광고 차단 + GRID 우회 + 진단 (MAIN world)      |
+| `scripts/mainWorldContentScript.ts`                     | 빌드 manifest 에 MAIN world 정적 주입 추가     |
 | `src/adSkipLoader.ts`                                   | 광고 차단 설정 전달 (document_start)           |
 | `src/qualityLoader.ts`                                  | 시작 화질 저장값 주입 (document_start)         |
 | `src/feature/qualityFix.ts`                             | SPA 이동·설정 변경 시 화질 저장값 동기화       |
@@ -149,7 +179,7 @@
 | `src/components/button/CaptureButton/CaptureButton.tsx` | 스크린샷                                       |
 | `src/page/live.ts`, `src/page/video.ts`                 | 녹화/스크린샷 마운트 지점                      |
 | `public/inject.js`                                      | MAIN world 주입 (현재 fiber로 채팅 처리)       |
-| `tests/adSkip.test.ts`                                  | 광고 차단 회귀 테스트 12개                     |
+| `tests/adSkip.test.ts`                                  | 광고 차단·GRID 회귀 테스트 21개                |
 | `tests/capture.test.ts`                                 | 녹화·스크린샷 회귀 테스트 6개                  |
 | `tests/powerCollect.test.ts`                            | 통나무 버튼·재생 조건 회귀 테스트 7개          |
 | `tests/quality.test.ts`                                 | 화질 정규화·백업/복원 회귀 테스트 8개          |
@@ -160,7 +190,7 @@
 
 ```sh
 npx --yes yarn@1.22.22 install --frozen-lockfile
-npx --yes yarn@1.22.22 test     # 40/40 통과
+npx --yes yarn@1.22.22 test     # 49/49 통과
 npx --yes yarn@1.22.22 build    # 성공
 npx --yes yarn@1.22.22 lint     # 실패: src/utils/trace.ts 의 기존 오류 1건 (업스트림 원본 문제)
 ```

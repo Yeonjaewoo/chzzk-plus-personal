@@ -1,16 +1,13 @@
 /**
  * 광고 차단 설정 전달자 (ISOLATED world, document_start).
  *
- * 실제 fetch / XHR 후킹은 페이지 컨텍스트(MAIN world)에서만 가능하므로
- * public/ad-skip.js 를 <script src> 로 주입한다. chrome.* API 는 ISOLATED world 에서만
- * 쓸 수 있으므로, 저장된 설정을 postMessage 로 넘겨주는 역할만 담당한다.
- *
- * 스크립트는 기본값(켜짐)으로 즉시 동작하고, 로드가 끝난 뒤 설정을 다시 보내
- * "꺼짐" 상태와의 경합을 없앤다.
+ * 실제 후킹은 build 마지막에 manifest 에 추가되는 MAIN world content script
+ * (ad-skip.js)가 document_start 에 직접 실행한다. 이 로더는 chrome.storage 설정을
+ * postMessage 로 넘기고, MAIN 스크립트가 늦게 실행되어 최초 전송을 놓친 경우를
+ * 대비해 요청에 응답한다.
  */
 import { AD_SKIP_ENABLE } from './constants/storage';
 
-const SCRIPT_ID = 'czp-ad-skip-script';
 const MESSAGE_SOURCE = 'czp-ad-skip';
 
 let enabled = true;
@@ -19,27 +16,13 @@ const sendState = () => {
   window.postMessage({ source: MESSAGE_SOURCE, enabled }, '*');
 };
 
-const inject = () => {
-  if (document.getElementById(SCRIPT_ID)) return;
-
-  const script = document.createElement('script');
-  script.id = SCRIPT_ID;
-  script.src = chrome.runtime.getURL('ad-skip.js');
-  script.addEventListener('load', () => {
-    // 스크립트가 설치된 뒤 최신 설정을 한 번 더 전달한다.
-    sendState();
-    script.remove();
-  });
-
-  const root = document.head || document.documentElement;
-  if (root) {
-    root.appendChild(script);
-  } else {
-    document.addEventListener('DOMContentLoaded', inject, { once: true });
-  }
-};
-
-inject();
+// MAIN world 스크립트가 document_start 에 먼저 실행되면 이 로더의 최초 전송을
+// 놓칠 수 있다. ad-skip.js 가 준비 직후 보내는 요청에 현재 값을 돌려준다.
+window.addEventListener('message', event => {
+  if (event.source && event.source !== window) return;
+  if (event.data?.source !== 'czp-ad-skip-request') return;
+  sendState();
+});
 
 chrome.storage.local.get([AD_SKIP_ENABLE], res => {
   enabled = res[AD_SKIP_ENABLE] !== false;
