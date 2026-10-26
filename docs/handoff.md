@@ -39,6 +39,7 @@
 | `7731ace` | GitHub Actions 릴리스 zip 자동화          |
 | `882cdc7` | 광고·GRID 재작성 고도화 (v2.0.9)          |
 | `d2512d4` | v2.0.9 Windows 검증 문서 갱신             |
+| `32c628f` | 버전별 릴리스 노트 자동 생성              |
 | (v2.1.0)  | 빌드 메타데이터 + Windows 자동 업데이터   |
 
 ### 릴리스 zip 자동화 (`.github/workflows/build-release.yml`)
