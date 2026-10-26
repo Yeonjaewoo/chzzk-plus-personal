@@ -21,6 +21,9 @@ import {
   BLIND_REMOVER,
   BLOCKED_STREAMER,
   BUFFER_DISPLAY_ENABLE,
+  CAPTURE_ENABLE,
+  CAPTURE_MODE,
+  CAPTURE_MODE_OPTIONS,
   LAYOUT_CHAT_WIDTH,
   LAYOUT_CUSTOM_ENABLE,
   LAYOUT_CUSTOM_PERSIST,
@@ -58,6 +61,7 @@ import {
   PIP_BUTTON,
   POWER_COLLECT_ENABLE,
   PREVIEW_ENABLE,
+  RECORD_ENABLE,
   SUBSCRIBE_REMOVER,
   TAB_VIEWER_COUNT,
   VIDEO_BRIGHTNESS,
@@ -97,6 +101,8 @@ const NEEDS_RELOAD_KEYS: string[] = [
   CHAT_BADGE_REMOVER,
   CHAT_COLOR_THEME,
   MESSAGE_PIN_ENABLE,
+  RECORD_ENABLE,
+  CAPTURE_ENABLE,
 ];
 
 const APP_VERSION = packageJson.version;
@@ -233,6 +239,28 @@ function App() {
                 <p className="menu-desc">(현재 비활성화된 기능입니다.)</p>
               </div>
             </Checkbox>
+
+            <Checkbox id={RECORD_ENABLE}>
+              <div className="menu">
+                <p className="menu-title">녹화 버튼 *</p>
+                <p className="menu-desc">플레이어 영상과 소리를 WebM으로 저장</p>
+                <p className="menu-desc">방송이 끝나면 자동 저장됩니다</p>
+              </div>
+            </Checkbox>
+
+            <Checkbox id={CAPTURE_ENABLE}>
+              <div className="menu">
+                <p className="menu-title">스크린샷 버튼 *</p>
+                <p className="menu-desc">현재 화면을 PNG로 캡처 (Ctrl+Shift+S)</p>
+              </div>
+            </Checkbox>
+
+            <Select id={CAPTURE_MODE} options={CAPTURE_MODE_OPTIONS}>
+              <div className="menu depth-2 depth-last">
+                <p className="menu-title">스크린샷 저장 방식</p>
+                <p className="menu-desc">클립보드는 붙여넣기로 바로 사용</p>
+              </div>
+            </Select>
 
             <Checkbox id={AUDIO_COMPRESSOR}>
               <div className="menu">

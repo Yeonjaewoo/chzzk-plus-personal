@@ -7,11 +7,7 @@ import { isLivePage } from '../utils/page';
 import { createReactElement, waitingElement } from '../utils/dom';
 import { findHeaderToolbar } from '../utils/header';
 
-import {
-  WEBPLAYER_VIDEO,
-  CHATTING_DONATION_POPUP,
-  CHATTING_AREA,
-} from '../constants/class';
+import { WEBPLAYER_VIDEO, CHATTING_DONATION_POPUP, CHATTING_AREA } from '../constants/class';
 import {
   FAST_BUTTON,
   AUDIO_COMPRESSOR,
@@ -21,6 +17,8 @@ import {
   GUARD_ENALBE,
   CHAT_STORAGE_ENABLE,
   FAVORITE_ENABLE,
+  RECORD_ENABLE,
+  CAPTURE_ENABLE,
 } from '../constants/storage';
 import MessageStorageButton from '../components/button/MessageStorageButton/MessageStorageButton';
 import { traceOpenLive } from '../utils/trace';
@@ -32,6 +30,7 @@ import ScreenGuardButton from '../components/button/ScreenGuardButton/ScreenGuar
 import FavoriteButton from '../components/button/FavoriteButton/FavoriteButton';
 import { findPlayerButtonList } from '../utils/playerDom';
 import { getChatActionArea, getChatContainer } from '../utils/chatDom';
+import { mountRecordCaptureButtons } from '../feature/recordCapture';
 
 const FAVORITE_ROOT_ID = 'chzzk-plus-favorite-btn';
 type ReactComponent = () => JSX.Element;
@@ -197,7 +196,17 @@ export const editLivePage = async () => {
     // createReactElement($pipButtonRoot, PipButton);
   */
   chrome.storage.local.get(
-    [FAST_BUTTON, AUDIO_COMPRESSOR, PIP_BUTTON, AUTO_WIDE_MODE, GUARD_ENALBE, CHAT_STORAGE_ENABLE, FAVORITE_ENABLE],
+    [
+      FAST_BUTTON,
+      AUDIO_COMPRESSOR,
+      PIP_BUTTON,
+      AUTO_WIDE_MODE,
+      GUARD_ENALBE,
+      CHAT_STORAGE_ENABLE,
+      FAVORITE_ENABLE,
+      RECORD_ENABLE,
+      CAPTURE_ENABLE,
+    ],
     res => {
       if (res[CHAT_STORAGE_ENABLE]) {
         ensureMessageStorageButton();
@@ -232,21 +241,11 @@ export const editLivePage = async () => {
       if (res[AUDIO_COMPRESSOR] && $btn_list) {
         mountReactRoot($btn_list, 'chzzk-plus-compr-btns', AudioCompressorButton);
       }
-      // Feat: 녹화, 캡처 활성화 ============================================================
-      // if (
-      //   res[RECORD_ENABLE] &&
-      //   $btn_list &&
-      //   !document.getElementById("chzzk-plus-capture-btns")
-      // ) {
-      //   const $CaptureButton = document.createElement("div");
-      //   $CaptureButton.id = "chzzk-plus-capture-btns";
-      //   $btn_list?.prepend($CaptureButton);
-      //   createReactElement($CaptureButton, CaptureButton);
-      //   const $RecordButton = document.createElement("div");
-      //   $RecordButton.id = "chzzk-plus-record-btns";
-      //   $btn_list?.prepend($RecordButton);
-      //   createReactElement($RecordButton, RecordButton);
-      // }
+      // Feat: 녹화, 스크린샷 활성화 ========================================================
+      mountRecordCaptureButtons($btn_list, {
+        record: Boolean(res[RECORD_ENABLE]),
+        capture: Boolean(res[CAPTURE_ENABLE]),
+      });
       // Feat: 자동 넓은 화면 활성화 =========================================================
       // 임시 비활성화 (설정에서도 disabled 처리)
       // if (res[AUTO_WIDE_MODE]) {

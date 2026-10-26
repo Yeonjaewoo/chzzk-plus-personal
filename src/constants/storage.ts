@@ -82,8 +82,19 @@ export const ONLIVE_REFRESH = 'czp-live-refresh';
 // 차단 방송
 export const BLOCKED_STREAMER = 'czp-blocked-card';
 
-// 기록 (녹화, 캡처)
-// export const RECORD_ENABLE = "czp-record-enable";
+// 기록 (녹화, 스크린샷)
+export const RECORD_ENABLE = 'czp-record-enable';
+export const CAPTURE_ENABLE = 'czp-capture-enable';
+export const CAPTURE_MODE = 'czp-capture-mode';
+export type CaptureMode = 'file' | 'clipboard' | 'both';
+export const CAPTURE_MODE_DEFAULT: CaptureMode = 'file';
+export const CAPTURE_MODE_OPTIONS: { name: string; value: CaptureMode }[] = [
+  { name: '파일로 저장', value: 'file' },
+  { name: '클립보드에 복사', value: 'clipboard' },
+  { name: '파일 + 클립보드', value: 'both' },
+];
+export const normalizeCaptureMode = (value: unknown): CaptureMode =>
+  value === 'file' || value === 'clipboard' || value === 'both' ? value : CAPTURE_MODE_DEFAULT;
 
 // 자동 넓은 화면
 export const AUTO_WIDE_MODE = 'czp-auto-wide';

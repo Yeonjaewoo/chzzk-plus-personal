@@ -85,6 +85,8 @@ const isIgnoredMutationTarget = (target: Node): boolean => {
         '#chzzk-plus-fast-btns',
         '#chzzk-plus-pip-btn',
         '#chzzk-plus-compr-btns',
+        '#chzzk-plus-record-btns',
+        '#chzzk-plus-capture-btns',
         '#chzzk-plus-screen-guard',
         '#chzzk-plus-favorite-btn',
       ].join(','),

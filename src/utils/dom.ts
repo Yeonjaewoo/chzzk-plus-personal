@@ -2,12 +2,27 @@ import React from 'react';
 import ReactDOM from 'react-dom/client';
 
 // 같은 컨테이너에 React root 가 중복 생성되는 것을 방지 (라우팅 재적용 시 경고/메모리 누수 방지)
-const mountedRoots = new WeakSet<Element>();
+const mountedRoots = new WeakMap<Element, ReturnType<typeof ReactDOM.createRoot>>();
 
 export const createReactElement = (root: Element, element: () => JSX.Element) => {
   if (mountedRoots.has(root)) return;
-  mountedRoots.add(root);
-  ReactDOM.createRoot(root).render(React.createElement(element));
+  const reactRoot = ReactDOM.createRoot(root);
+  mountedRoots.set(root, reactRoot);
+  reactRoot.render(React.createElement(element));
+};
+
+/**
+ * React root 를 정식으로 unmount 한 뒤 DOM 에서 제거한다.
+ * 그냥 element.remove() 만 하면 effect 정리(녹화 중단, 리스너 해제)가 실행되지 않는다.
+ */
+export const unmountReactElement = (root: Element | null) => {
+  if (!root) return;
+  const reactRoot = mountedRoots.get(root);
+  if (reactRoot) {
+    mountedRoots.delete(root);
+    reactRoot.unmount();
+  }
+  root.remove();
 };
 
 /**

@@ -2,14 +2,13 @@ import { VIDEO_LAYOUT_ID, WEBPLAYER_VIDEO } from '../constants/class';
 
 import { log } from '../utils/log';
 import { isVideoPage } from '../utils/page';
-import { createReactElement, waitingElement } from '../utils/dom';
+import { createReactElement, unmountReactElement, waitingElement } from '../utils/dom';
 
 import AudioCompressorButton from '../components/button/AudioCompressorButton/AudioCompressorButton';
-// import RecordButton from "../components/button/RecordButton/RecordButton";
-// import CaptureButton from "../components/button/CaptureButton/CaptureButton";
 
-import { AUDIO_COMPRESSOR } from '../constants/storage';
+import { AUDIO_COMPRESSOR, RECORD_ENABLE, CAPTURE_ENABLE } from '../constants/storage';
 import { findPlayerButtonList } from '../utils/playerDom';
+import { mountRecordCaptureButtons } from '../feature/recordCapture';
 
 const COMPRESSOR_ROOT_ID = 'chzzk-plus-compr-btns';
 let mountingCompressor = false;
@@ -27,7 +26,7 @@ const ensureAudioCompressorButton = async (): Promise<void> => {
       if ($btnList) {
         const existing = document.getElementById(COMPRESSOR_ROOT_ID);
         if (existing && $btnList.contains(existing)) return;
-        existing?.remove();
+        unmountReactElement(existing);
 
         const $AudioCompressorButton = document.createElement('div');
         $AudioCompressorButton.id = COMPRESSOR_ROOT_ID;
@@ -80,39 +79,20 @@ export const editVideoPage = () => {
     //   createReactElement($pipButtonRoot, PipButton);
     // }
   */
-  chrome.storage.local.get([AUDIO_COMPRESSOR], res => {
+  chrome.storage.local.get([AUDIO_COMPRESSOR, RECORD_ENABLE, CAPTURE_ENABLE], res => {
     if (res[AUDIO_COMPRESSOR]) {
       ensureAudioCompressorButton().catch(() => {});
+    } else {
+      unmountReactElement(document.getElementById(COMPRESSOR_ROOT_ID));
     }
 
     const $btn_list = findPlayerButtonList();
 
-    // Feat: 오디오 압축 버튼 활성화 =======================================================
-    if (res[AUDIO_COMPRESSOR] && $btn_list) {
-      const existing = document.getElementById(COMPRESSOR_ROOT_ID);
-      if (existing && $btn_list.contains(existing)) return;
-      existing?.remove();
-
-      const $AudioCompressorButton = document.createElement('div');
-      $AudioCompressorButton.id = COMPRESSOR_ROOT_ID;
-      $btn_list?.prepend($AudioCompressorButton);
-      createReactElement($AudioCompressorButton, AudioCompressorButton);
-    }
-    // Feat: 녹화, 캡처 활성화 ============================================================
-    // if (
-    //   res[RECORD_ENABLE] &&
-    //   $btn_list &&
-    //   !document.getElementById("chzzk-plus-capture-btns")
-    // ) {
-    //   const $CaptureButton = document.createElement("div");
-    //   $CaptureButton.id = "chzzk-plus-capture-btns";
-    //   $btn_list?.prepend($CaptureButton);
-    //   createReactElement($CaptureButton, CaptureButton);
-    //   const $RecordButton = document.createElement("div");
-    //   $RecordButton.id = "chzzk-plus-record-btns";
-    //   $btn_list?.prepend($RecordButton);
-    //   createReactElement($RecordButton, RecordButton);
-    // }
+    // Feat: 녹화, 스크린샷 활성화 ========================================================
+    mountRecordCaptureButtons($btn_list, {
+      record: Boolean(res[RECORD_ENABLE]),
+      capture: Boolean(res[CAPTURE_ENABLE]),
+    });
   });
 
   log('VIDEO PAGE 설정');

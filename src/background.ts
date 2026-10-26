@@ -12,6 +12,10 @@ import {
   CHAT_TIMESTAMP_FORMAT,
   CHAT_TIMESTAMP_FORMAT_DEFAULT,
   AD_SKIP_ENABLE,
+  RECORD_ENABLE,
+  CAPTURE_ENABLE,
+  CAPTURE_MODE,
+  CAPTURE_MODE_DEFAULT,
 } from './constants/storage';
 
 const defaultValues: Record<string, unknown> = {
@@ -27,6 +31,9 @@ const defaultValues: Record<string, unknown> = {
   [CHAT_EMOJI_SEARCH_ENABLE]: true,
   [CHAT_TIMESTAMP_FORMAT]: CHAT_TIMESTAMP_FORMAT_DEFAULT,
   [AD_SKIP_ENABLE]: true,
+  [RECORD_ENABLE]: true,
+  [CAPTURE_ENABLE]: true,
+  [CAPTURE_MODE]: CAPTURE_MODE_DEFAULT,
 };
 
 chrome.runtime.onMessage.addListener(message => {

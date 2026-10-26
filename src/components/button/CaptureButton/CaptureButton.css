@@ -5,3 +5,12 @@
   align-items: center;
   justify-content: center;
 }
+
+.czp-capture-button--copied,
+.czp-capture-button--saved {
+  color: rgb(0, 255, 162);
+}
+
+.czp-capture-button--failed {
+  color: rgb(255, 107, 107);
+}

@@ -1,157 +1,190 @@
-import { useRef, useState } from 'react';
-// import { logError } from "../../../utils/log";
+import { useEffect, useRef, useState } from 'react';
 import './RecordButton.css';
-import { WEBPLAYER_VIDEO } from '../../../constants/class';
+import {
+  CapturableVideo,
+  downloadBlob,
+  extensionForMime,
+  fileTimestamp,
+  findMainVideo,
+  pickRecorderMime,
+} from '../../../utils/capture';
+import { logWarning } from '../../../utils/log';
 
-interface Video extends HTMLMediaElement {
-  captureStream: () => MediaStream;
-}
+type RecordStatus = 'idle' | 'recording' | 'saving';
 
-/**
- * @deprecated
- */
+const TOOLTIP: Record<RecordStatus, string> = {
+  idle: '녹화',
+  recording: '녹화중 (클릭하여 저장)',
+  saving: '저장중',
+};
+
 export default function RecordButton() {
-  const [recording, setRecording] = useState<number>(0); // 0: 준비상태   1: 녹화중    2: 저장중
-  const recordedVideoRef = useRef<HTMLVideoElement>(null);
-  const mediaRecorderRef = useRef<MediaRecorder | null>(null);
-  const recordedChunksRef = useRef<Blob[]>([]);
+  const [status, setStatus] = useState<RecordStatus>('idle');
 
-  const clickedHandler = (e: React.MouseEvent<HTMLButtonElement>) => {
-    e.preventDefault();
+  const recorderRef = useRef<MediaRecorder | null>(null);
+  const chunksRef = useRef<Blob[]>([]);
+  const streamRef = useRef<MediaStream | null>(null);
+  const videoRef = useRef<CapturableVideo | null>(null);
+  const endedHandlerRef = useRef<(() => void) | null>(null);
 
-    if (!recording) {
-      startRecording();
-    } else {
-      stopRecording();
+  /** 녹화 상태와 무관한 자원 정리. */
+  const releaseStream = () => {
+    if (videoRef.current && endedHandlerRef.current) {
+      videoRef.current.removeEventListener('ended', endedHandlerRef.current);
+    }
+    endedHandlerRef.current = null;
+    videoRef.current = null;
+
+    streamRef.current?.getTracks().forEach(track => track.stop());
+    streamRef.current = null;
+    recorderRef.current = null;
+  };
+
+  const stopRecording = () => {
+    const recorder = recorderRef.current;
+    if (!recorder) return;
+
+    setStatus('saving');
+    try {
+      if (recorder.state === 'recording') recorder.requestData();
+      if (recorder.state !== 'inactive') recorder.stop();
+    } catch (error) {
+      logWarning(error);
+      releaseStream();
+      setStatus('idle');
     }
   };
 
-  const startRecording = async () => {
-    const $video = document.querySelector(WEBPLAYER_VIDEO) as Video | null;
+  const startRecording = () => {
+    if (recorderRef.current) return;
 
-    if (!$video || recording !== 0) return;
+    const video = findMainVideo();
+    if (!video || typeof video.captureStream !== 'function') {
+      logWarning('이 브라우저에서는 녹화를 지원하지 않습니다.');
+      return;
+    }
 
-    $video.muted = false;
-    // $video.volume = 0.5;
+    try {
+      const stream = video.captureStream();
+      const mime = pickRecorderMime();
+      const recorder = new MediaRecorder(stream, mime ? { mimeType: mime } : undefined);
 
-    const stream = $video.captureStream();
-    mediaRecorderRef.current = new MediaRecorder(stream, {
-      mimeType: 'video/webm',
-    });
+      chunksRef.current = [];
 
-    mediaRecorderRef.current.ondataavailable = event => {
-      if (event.data.size > 0) {
-        recordedChunksRef.current.push(event.data);
-      }
-    };
+      recorder.ondataavailable = event => {
+        if (event.data && event.data.size > 0) chunksRef.current.push(event.data);
+      };
 
-    mediaRecorderRef.current.onstop = () => {
-      const blob = new Blob(recordedChunksRef.current, { type: 'video/webm' });
-      if (recordedVideoRef.current) {
-        recordedVideoRef.current.src = URL.createObjectURL(blob);
+      recorder.onstop = () => {
+        const type = recorder.mimeType || mime || 'video/webm';
+        const blob = new Blob(chunksRef.current, { type });
+        chunksRef.current = [];
 
-        recordedVideoRef.current.addEventListener(
-          'loadedmetadata',
-          () => {
-            void (async () => {
-              setRecording(2);
+        if (blob.size > 0) {
+          const extension = extensionForMime(blob.type);
+          downloadBlob(blob, `chzzk_${fileTimestamp()}.${extension}`);
+        }
 
-              await new Promise(resolve => setTimeout(resolve, 1000));
+        releaseStream();
+        setStatus('idle');
+      };
 
-              const a = document.createElement('a');
-              a.href = URL.createObjectURL(blob);
-              a.download = `chzzk_plus_v${new Date().getTime()}.mp4`;
-              a.click();
+      recorder.onerror = event => {
+        logWarning(event);
+        releaseStream();
+        setStatus('idle');
+      };
 
-              setRecording(0);
-            })();
-          },
-          { once: true },
-        );
-      }
-      recordedChunksRef.current = [];
-    };
+      // 방송이 끝나면 자동 저장
+      const onEnded = () => stopRecording();
+      videoRef.current = video;
+      endedHandlerRef.current = onEnded;
+      video.addEventListener('ended', onEnded);
 
-    $video.addEventListener('ended', () => {
-      stopRecording();
-    });
-
-    mediaRecorderRef.current.start();
-    setRecording(1);
+      recorder.start(1000);
+      recorderRef.current = recorder;
+      streamRef.current = stream;
+      setStatus('recording');
+    } catch (error) {
+      logWarning(error);
+      releaseStream();
+      setStatus('idle');
+    }
   };
 
-  function stopRecording() {
-    if (mediaRecorderRef.current) {
-      mediaRecorderRef.current.stop();
-      // setRecording(0);
-    }
-  }
+  // 페이지 이동/언마운트 시 녹화 중단 + 자원 해제
+  useEffect(() => {
+    return () => {
+      const recorder = recorderRef.current;
+      if (recorder && recorder.state !== 'inactive') {
+        recorder.onstop = null;
+        try {
+          recorder.stop();
+        } catch {
+          /* noop */
+        }
+      }
+      releaseStream();
+    };
+  }, []);
+
+  const clickedHandler = (event: React.MouseEvent<HTMLButtonElement>) => {
+    event.preventDefault();
+    if (status === 'idle') startRecording();
+    else if (status === 'recording') stopRecording();
+  };
 
   return (
-    <div>
-      <video ref={recordedVideoRef} style={{ display: 'none' }} width="1280" height="720" />
-
-      <button
-        aria-label="녹화"
-        className={`pzp-button pzp-setting-button pzp-pc-setting-button pzp-pc__setting-button audio-compressor-button`}
-        data-active="false"
-        onClick={clickedHandler}
+    <button
+      aria-label="녹화"
+      className="pzp-button pzp-setting-button pzp-pc-setting-button pzp-pc__setting-button"
+      data-active={status === 'recording' ? 'true' : 'false'}
+      onClick={clickedHandler}
+    >
+      <span className="pzp-button__tooltip pzp-button__tooltip--top">{TOOLTIP[status]}</span>
+      <span
+        className={`pzp-ui-icon pzp-setting-button__icon czp-record-btn ${status === 'recording' ? 'recording' : ''}`}
       >
-        <span className="pzp-button__tooltip pzp-button__tooltip--top">
-          {
-            {
-              0: '녹화',
-              1: '녹화중',
-              2: '저장중',
-            }[recording]
-          }
-        </span>
-        <span className={`pzp-ui-icon pzp-setting-button__icon czp-record-btn ${recording === 1 ? 'recording' : ''}`}>
-          {recording === 2 ? (
-            <svg
-              xmlns="http://www.w3.org/2000/svg"
-              width="24"
-              height="24"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="2"
-              stroke-linecap="round"
-              stroke-linejoin="round"
-              className="pzp-ui-icon__svg"
-            >
-              <line x1="12" y1="2" x2="12" y2="6"></line>
-              <line x1="12" y1="18" x2="12" y2="22"></line>
-              <line x1="4.93" y1="4.93" x2="7.76" y2="7.76"></line>
-              <line x1="16.24" y1="16.24" x2="19.07" y2="19.07"></line>
-              <line x1="2" y1="12" x2="6" y2="12"></line>
-              <line x1="18" y1="12" x2="22" y2="12"></line>
-              <line x1="4.93" y1="19.07" x2="7.76" y2="16.24"></line>
-              <line x1="16.24" y1="7.76" x2="19.07" y2="4.93"></line>
-            </svg>
-          ) : (
-            <svg
-              xmlns="http://www.w3.org/2000/svg"
-              className="pzp-ui-icon__svg"
-              width="24"
-              height="24"
-              viewBox="0 0 24 24"
-              stroke-width="2"
-              stroke="currentColor"
-              fill="none"
-              stroke-linecap="round"
-              stroke-linejoin="round"
-            >
-              <path stroke="none" d="M0 0h24v24H0z" fill="none" />
-              <path
-                d="M8 5.072a8 8 0 1 1 -3.995 7.213l-.005 -.285l.005 -.285a8 8 0 0 1 3.995 -6.643z"
-                stroke-width="0"
-                fill="currentColor"
-              />
-            </svg>
-          )}
-        </span>
-      </button>
-    </div>
+        {status === 'saving' ? (
+          <svg
+            xmlns="http://www.w3.org/2000/svg"
+            width="24"
+            height="24"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            className="pzp-ui-icon__svg"
+          >
+            <path stroke="none" d="M0 0h24v24H0z" fill="none" />
+            <path d="M12 3a9 9 0 1 0 9 9" />
+          </svg>
+        ) : status === 'recording' ? (
+          <svg
+            xmlns="http://www.w3.org/2000/svg"
+            width="24"
+            height="24"
+            viewBox="0 0 24 24"
+            fill="none"
+            className="pzp-ui-icon__svg"
+          >
+            <rect x="6" y="6" width="12" height="12" rx="2" fill="currentColor" />
+          </svg>
+        ) : (
+          <svg
+            xmlns="http://www.w3.org/2000/svg"
+            width="24"
+            height="24"
+            viewBox="0 0 24 24"
+            fill="none"
+            className="pzp-ui-icon__svg"
+          >
+            <circle cx="12" cy="12" r="7" fill="currentColor" />
+          </svg>
+        )}
+      </span>
+    </button>
   );
 }
