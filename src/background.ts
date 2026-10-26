@@ -11,6 +11,7 @@ import {
   CHAT_EMOJI_SEARCH_ENABLE,
   CHAT_TIMESTAMP_FORMAT,
   CHAT_TIMESTAMP_FORMAT_DEFAULT,
+  AD_SKIP_ENABLE,
 } from './constants/storage';
 
 const defaultValues: Record<string, unknown> = {
@@ -25,6 +26,7 @@ const defaultValues: Record<string, unknown> = {
   [FAST_BUTTON]: true,
   [CHAT_EMOJI_SEARCH_ENABLE]: true,
   [CHAT_TIMESTAMP_FORMAT]: CHAT_TIMESTAMP_FORMAT_DEFAULT,
+  [AD_SKIP_ENABLE]: true,
 };
 
 chrome.runtime.onMessage.addListener(message => {

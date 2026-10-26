@@ -13,6 +13,7 @@ import SettingsNav, { SettingsNavItem } from './components/nav/settingsNav/Setti
 import ReloadBanner from './components/ReloadBanner/ReloadBanner';
 
 import {
+  AD_SKIP_ENABLE,
   AUDIO_COMPRESSOR,
   AUDIO_COMPRESSOR_AUTO,
   AUDIO_GAIN,
@@ -72,6 +73,7 @@ const NAV_ITEMS: SettingsNavItem[] = [
   { id: 'section-player', label: '플레이어' },
   { id: 'section-live', label: '생방송' },
   { id: 'section-chat', label: '채팅' },
+  { id: 'section-ads', label: '광고·화질' },
   { id: 'section-etc', label: '기타' },
 ];
 
@@ -516,6 +518,21 @@ function App() {
                 </div>
               </Checkbox>
             </List>
+          </div>
+        </div>
+
+        <hr />
+
+        <div className="setting-group" id="section-ads">
+          <h2 className="setting-label">광고·화질</h2>
+          <div className="menus">
+            <Checkbox id={AD_SKIP_ENABLE}>
+              <div className="menu">
+                <p className="menu-title">광고 차단</p>
+                <p className="menu-desc">생방송·다시보기의 프리롤/미드롤 광고를 건너뜁니다</p>
+                <p className="menu-desc">페이지 요청을 가로채 광고 응답을 무효화합니다</p>
+              </div>
+            </Checkbox>
           </div>
         </div>
 

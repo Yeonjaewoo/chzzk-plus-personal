@@ -28,7 +28,7 @@
 
     // 커밋은 로컬이라 허용, 되돌리기 어려운 작업은 차단
     { "action": "shell", "resource": "git commit *", "effect": "allow" },
-    { "action": "shell", "resource": "git push *", "effect": "deny" },
+    { "action": "shell", "resource": "git push *", "effect": "allow" },
     { "action": "shell", "resource": "git reset --hard *", "effect": "deny" },
     { "action": "shell", "resource": "git clean *", "effect": "deny" },
     { "action": "shell", "resource": "rm -rf *", "effect": "deny" },

@@ -148,6 +148,9 @@ export const TAB_VIEWER_COUNT = 'czp-tab-viewer-count';
 // 통나무(파워) 자동 수집
 export const POWER_COLLECT_ENABLE = 'czp-power-collect';
 
+// 광고 차단 (public/ad-skip.js, MAIN world fetch/XHR 후킹)
+export const AD_SKIP_ENABLE = 'czp-ad-skip';
+
 // 채팅 타임스탬프 (채팅 생성 시각 표시)
 export const CHAT_TIMESTAMP_ENABLE = 'czp-chat-timestamp';
 export const CHAT_TIMESTAMP_FORMAT = 'czp-chat-timestamp-format';
