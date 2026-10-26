@@ -245,6 +245,11 @@ npx --yes yarn@1.22.22 build
   그래도 없으면 **Actions** 탭에서 `Build installable extension`을 수동 실행한다.
 - **zip을 풀었는데 `manifest.json`이 없음**: zip 안의 폴더가 아니라 상위 폴더를 선택한 경우다.
   `manifest.json`이 있는 폴더를 확장 로드 대상으로 선택한다.
+- **`CredentialHelperSelector` 창이 뜸**: Git for Windows가 `git clone/pull/push` 때
+  어떤 자격 증명 저장소를 쓸지 물어보는 창이다. 확장·업데이터와는 무관하다.
+  **Git Credential Manager**를 선택하고 "Always use this from now on"을 체크하면 된다.
+  다시 뜨지 않게 하려면 `git config --global credential.helper manager`.
+  `store`는 토큰을 평문 파일로 저장하므로 고르지 않는다.
 - **빌드 실패**: Node 버전을 확인한다. `node -v`가 20 미만이면 LTS로 교체.
 - **확장이 로드되지 않음**: 직접 빌드 방식이면 `dist/manifest.json`이 있는지 확인. `dist`가 아니라
   저장소 루트를 선택하면 실패한다.
