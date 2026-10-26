@@ -32,6 +32,7 @@
 2. 기존에 로드한 폴더를 새 파일로 교체 (또는 새 폴더에 풀기)
 3. `chrome://extensions`에서 확장 프로그램의 **새로고침(↻)** 클릭
 4. 치지직 탭에서 `Ctrl+Shift+R`
+5. `chrome://extensions`의 확장 카드에서 버전이 **2.0.9 이상**인지 확인
 
 > 비공개 저장소라서 GitHub 로그인이 필요하다. zip은 코드가 푸시될 때마다 자동으로 갱신된다.
 > 릴리스가 아직 없으면 GitHub **Actions** 탭에서 `Build installable extension`을 수동 실행한다.
@@ -105,7 +106,9 @@ npx --yes yarn@1.22.22 build
   저장소 루트를 선택하면 실패한다.
 - **설정이 안 보임**: 확장 아이콘을 눌러 설정 페이지가 열리는지 확인.
 - **광고 차단이 안 됨**: 설정 → 광고·화질에서 **광고 차단**이 켜져 있는지 확인 후
-  치지직 탭을 완전히 새로고침(`Ctrl+Shift+R`).
-- **1080p에서 GRID 설치 팝업**: 설정 → 광고·화질의 **시작 화질 고정**이 켜져 있고
-  선호 화질이 1080p이면 Windows에서 GRID 팝업이 뜰 수 있다. GRID 우회가 준비되기 전까지는
-  720p를 권장한다. 팝업이 반복되면 시작 화질 고정을 OFF로 되돌린다.
+  치지직 탭을 완전히 새로고침(`Ctrl+Shift+R`). Console에서 `typeof __czpAdSkip`이
+  `'object'`인지, `__czpAdSkip.stats()`의 `networkRewrites`/`tunnelRewrites`가
+  증가하는지 확인한다.
+- **1080p에서 GRID 설치 팝업**: v2.0.9부터 GRID 우회가 포함됐다. 설정 → 광고·화질의
+  **시작 화질 고정**을 켜고 1080p로 시험한다. 팝업이 계속 뜨면
+  `docs/grid-diagnosis.md` 절차대로 `copy(__czpDiagnose())` 결과를 전달한다.

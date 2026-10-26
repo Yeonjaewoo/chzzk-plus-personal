@@ -36,7 +36,7 @@
 | `1b24d2b` | 시작 화질 고정 (localStorage 사전 주입)   |
 | `2034978` | 화질 고정 문서·검증 절차                  |
 | `7731ace` | GitHub Actions 릴리스 zip 자동화          |
-| `(이번)`  | 광고·GRID 재작성 고도화 (v2.0.9)          |
+| `882cdc7` | 광고·GRID 재작성 고도화 (v2.0.9)          |
 
 ### 릴리스 zip 자동화 (`.github/workflows/build-release.yml`)
 
