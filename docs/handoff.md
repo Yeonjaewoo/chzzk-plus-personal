@@ -17,8 +17,8 @@
 | 절대 1순위 | 광고 차단                                          | 구현 완료, 실사이트 검증 대기 |
 | 절대 1순위 | 그리드 우회 (Windows 1080p)                        | 진단 대기                     |
 | 필수       | 자동 통나무 수집                                   | 기존 구현 유지, 고도화 예정   |
-| 필수       | 녹화                                               | 비활성 코드 재활성화 예정     |
-| 필수       | 스크린샷                                           | 비활성 코드 재활성화 예정     |
+| 필수       | 녹화                                               | 구현 완료, 실사이트 검증 대기 |
+| 필수       | 스크린샷                                           | 구현 완료, 실사이트 검증 대기 |
 | 추가 1순위 | 화질 고정, 채팅 필터, 사이드바 폴더, 데스크톱 알림 | 예정                          |
 
 버릴 것: GC 모니터, 정적 로고 고정, 설정 테마·확대, 초기 가이드, 셀렉터 피커, 실험실 기능.
@@ -30,6 +30,7 @@
 | `b63e850` | 포크 기준선 + 개인 문서                   |
 | `d041ba3` | 광고 차단 모듈 + Windows 설치 문서        |
 | `f8763cf` | Veta 전체 차단 + Windows GRID 진단 수집기 |
+| `bf2776a` | 녹화·스크린샷 버튼 재활성화               |
 
 ### 광고 차단 (`public/ad-skip.js`)
 
@@ -39,6 +40,21 @@
   `display-status` 스텁, `my-info` 광고 플래그 제거.
 - 설정 키 `czp-ad-skip` (기본 ON). 설정 UI → **광고·화질**.
 - 진단: `window.__czpDiagnose()` → JSON 문자열. 최근 재생 응답 3개 캡처 포함.
+
+### 녹화·스크린샷 (`src/feature/recordCapture.ts`)
+
+- 설정 → **플레이어**에 `녹화 버튼`, `스크린샷 버튼`, `스크린샷 저장 방식` 추가.
+  기본값은 모두 ON, 캡처 방식은 `파일로 저장`.
+- `RecordButton`: `findMainVideo()`로 가장 큰 재생 영상을 골라 `captureStream()` → `MediaRecorder`.
+  WebM(VP9/VP8)으로 저장하고 파일명도 실제 MIME 에 맞춰 `.webm` 으로 붙인다.
+  1초 timeslice, 방송 종료(`ended`) 시 자동 저장, 언마운트 시 스트림 정리.
+- `CaptureButton`: canvas → PNG. 저장 방식은 `file` / `clipboard` / `both`.
+  단축키 `Ctrl+Shift+S` (Mac 은 `Cmd+Shift+S` 도 허용). 클립보드 실패 시 파일로 폴백.
+- 두 버튼은 라이브·다시보기 플레이어 툴바에 마운트된다.
+  `src/page/live.ts`, `src/page/video.ts`에서 `mountRecordCaptureButtons()` 호출.
+- 다시보기(`video.ts`)에 있던 "오디오 압축 버튼이 이미 있으면 콜백 전체를 return" 버그도 수정.
+- `src/utils/dom.ts`에 `unmountReactElement()` 추가. 설정 OFF/재마운트 시 effect 정리까지 수행.
+- 회귀 테스트 `tests/capture.test.ts` 6개.
 
 ## 4. 실측 조사 결과 (2026-10-26, macOS 크롬)
 
@@ -57,36 +73,48 @@
 2. 받은 JSON의 `captured`에서 GRID/P2P 필드 확인 → `ad-skip.js`에 제거 규칙 추가.
 3. **화질 고정** — 플레이어 설정 메뉴 클릭 기반 고정 + 주기적 재적용.
 4. **자동 통나무 고도화** — `src/feature/powerCollect.ts` 유지 + 본방 우선/통계.
-5. **녹화·스크린샷 재활성화** — `RecordButton.tsx`, `CaptureButton.tsx` (현재 deprecated/주석 처리).
-   녹화 코드는 WebM으로 저장하면서 파일명을 `.mp4`로 붙이는 버그가 있음.
+5. **녹화·스크린샷 실사이트 검증** — `dist` 로드 후 라이브/다시보기에서 각각 1회 저장·복사 확인.
 6. 채팅 필터 → 사이드바 폴더 → 데스크톱 알림.
 
 ## 6. 주요 파일
 
-| 경로                                                    | 역할                                      |
-| ------------------------------------------------------- | ----------------------------------------- |
-| `public/ad-skip.js`                                     | 광고 차단 + GRID 진단 수집기 (MAIN world) |
-| `src/adSkipLoader.ts`                                   | 광고 차단 설정 전달 (document_start)      |
-| `src/constants/storage.ts`                              | 설정 키 (`AD_SKIP_ENABLE` 등)             |
-| `src/background.ts`                                     | 기본값 등록                               |
-| `src/App.tsx`                                           | 설정 UI. `section-ads` = 광고·화질        |
-| `src/feature/powerCollect.ts`                           | 자동 통나무                               |
-| `src/components/button/RecordButton/RecordButton.tsx`   | 녹화 (deprecated)                         |
-| `src/components/button/CaptureButton/CaptureButton.tsx` | 스크린샷 (deprecated)                     |
-| `src/page/live.ts`, `src/page/video.ts`                 | 녹화/캡처 마운트 지점 (주석 처리됨)       |
-| `public/inject.js`                                      | MAIN world 주입 (현재 fiber로 채팅 처리)  |
-| `tests/adSkip.test.ts`                                  | 광고 차단 회귀 테스트 12개                |
+| 경로                                                    | 역할                                           |
+| ------------------------------------------------------- | ---------------------------------------------- |
+| `public/ad-skip.js`                                     | 광고 차단 + GRID 진단 수집기 (MAIN world)      |
+| `src/adSkipLoader.ts`                                   | 광고 차단 설정 전달 (document_start)           |
+| `src/constants/storage.ts`                              | 설정 키 (`AD_SKIP_ENABLE` 등)                  |
+| `src/background.ts`                                     | 기본값 등록                                    |
+| `src/App.tsx`                                           | 설정 UI. `section-ads` = 광고·화질             |
+| `src/feature/powerCollect.ts`                           | 자동 통나무                                    |
+| `src/feature/recordCapture.ts`                          | 녹화·스크린샷 버튼 마운트                      |
+| `src/utils/capture.ts`                                  | 메인 영상 선택, 파일명/MIME, 다운로드/클립보드 |
+| `src/components/button/RecordButton/RecordButton.tsx`   | 녹화                                           |
+| `src/components/button/CaptureButton/CaptureButton.tsx` | 스크린샷                                       |
+| `src/page/live.ts`, `src/page/video.ts`                 | 녹화/스크린샷 마운트 지점                      |
+| `public/inject.js`                                      | MAIN world 주입 (현재 fiber로 채팅 처리)       |
+| `tests/adSkip.test.ts`                                  | 광고 차단 회귀 테스트 12개                     |
+| `tests/capture.test.ts`                                 | 녹화·스크린샷 회귀 테스트 6개                  |
 
 ## 7. 검증
 
 ```sh
 npx --yes yarn@1.22.22 install --frozen-lockfile
-npx --yes yarn@1.22.22 test     # 19/19 통과
+npx --yes yarn@1.22.22 test     # 25/25 통과
 npx --yes yarn@1.22.22 build    # 성공
 npx --yes yarn@1.22.22 lint     # 실패: src/utils/trace.ts 의 기존 오류 1건 (업스트림 원본 문제)
 ```
 
 `lint` 오류는 우리 변경과 무관한 **기존 업스트림 문제**다. 고칠 때는 별도 커밋으로 분리한다.
+변경 파일만 대상으로 한 ESLint 검사는 통과한다.
+
+## 7-1. 녹화·스크린샷 수동 검증
+
+1. 확장 새로고침 후 치지직 라이브/다시보기 진입.
+2. 플레이어 툴바에 빨간 점(녹화), 카메라(스크린샷) 버튼이 보이는지 확인.
+3. 스크린샷 클릭 → 다운로드 폴더에 `chzzk_YYYYMMDD_HHmmss.png` 생성 확인.
+4. 설정에서 저장 방식을 `클립보드에 복사`로 바꾼 뒤 `Ctrl+Shift+S` → 그림판에 붙여넣기.
+5. 녹화 시작 → 10초 후 정지 → `chzzk_YYYYMMDD_HHmmss.webm` 재생 확인.
+6. 녹화 중 페이지 이동 시 브라우저 콘솔에 오류가 없는지 확인.
 
 ## 8. Windows
 
