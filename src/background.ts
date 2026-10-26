@@ -16,6 +16,9 @@ import {
   CAPTURE_ENABLE,
   CAPTURE_MODE,
   CAPTURE_MODE_DEFAULT,
+  QUALITY_FIX_ENABLE,
+  PREFERRED_QUALITY,
+  PREFERRED_QUALITY_DEFAULT,
 } from './constants/storage';
 
 const defaultValues: Record<string, unknown> = {
@@ -34,6 +37,8 @@ const defaultValues: Record<string, unknown> = {
   [RECORD_ENABLE]: true,
   [CAPTURE_ENABLE]: true,
   [CAPTURE_MODE]: CAPTURE_MODE_DEFAULT,
+  [QUALITY_FIX_ENABLE]: false,
+  [PREFERRED_QUALITY]: PREFERRED_QUALITY_DEFAULT,
 };
 
 chrome.runtime.onMessage.addListener(message => {

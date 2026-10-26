@@ -164,6 +164,25 @@ export const POWER_COLLECT_LEADER = 'czp-power-collect-leader';
 // 광고 차단 (public/ad-skip.js, MAIN world fetch/XHR 후킹)
 export const AD_SKIP_ENABLE = 'czp-ad-skip';
 
+// 시작 화질 고정
+// 치지직 플레이어는 localStorage 의 live-player-video-track 을 읽어 시작 화질을 정한다.
+// 목록 클릭은 isTrusted 검사로 막혀 있으므로, 플레이어 초기화 전에 저장값을 심는 방식을 쓴다.
+export const QUALITY_FIX_ENABLE = 'czp-quality-fix';
+export const PREFERRED_QUALITY = 'czp-preferred-quality';
+export type PreferredQuality = '1080p' | '720p' | '480p' | '360p';
+export const PREFERRED_QUALITY_DEFAULT: PreferredQuality = '1080p';
+export const PREFERRED_QUALITY_OPTIONS: { name: string; value: PreferredQuality }[] = [
+  { name: '1080p (원본)', value: '1080p' },
+  { name: '720p', value: '720p' },
+  { name: '480p', value: '480p' },
+  { name: '360p', value: '360p' },
+];
+export const normalizePreferredQuality = (value: unknown): PreferredQuality => {
+  const raw = typeof value === 'string' ? value.trim().toLowerCase() : '';
+  const match = raw.match(/^(1080|720|480|360)p/);
+  return (match ? `${match[1]}p` : PREFERRED_QUALITY_DEFAULT) as PreferredQuality;
+};
+
 // 채팅 타임스탬프 (채팅 생성 시각 표시)
 export const CHAT_TIMESTAMP_ENABLE = 'czp-chat-timestamp';
 export const CHAT_TIMESTAMP_FORMAT = 'czp-chat-timestamp-format';

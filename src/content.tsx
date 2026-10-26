@@ -17,6 +17,7 @@ import { initChatEmojiSearch } from './feature/chatEmojiSearch';
 import { initCheezeRankingRemover } from './feature/cheezeRankingRemover';
 import { initChatBadgeRemover } from './feature/chatBadgeRemover';
 import { initChatColor } from './feature/chatColor';
+import { initQualityFix, syncQualityFix } from './feature/qualityFix';
 
 /**
  * MAIN world(페이지 컨텍스트)에서 동작하는 inject.js 를 주입한다.
@@ -117,6 +118,8 @@ const installRouteChangeObserver = () => {
   const handleRouteChange = () => {
     if (location.href === lastUrl) return;
     lastUrl = location.href;
+    // 새 페이지 플레이어가 초기화되기 전에 시작 화질 저장값을 갱신한다.
+    syncQualityFix();
     // 새 페이지 DOM 은 시간차로 그려지지만, self-healing 옵저버가 등장하는 대로 잡아준다.
     scheduleReconcile();
   };
@@ -185,6 +188,7 @@ function installChildStyleObserver($layout: HTMLElement) {
 // 진입점: 레이아웃이 그려질 때까지 기다린 뒤(폴링 대신 MutationObserver 기반) 기능을 주입한다.
 (async () => {
   injectMainWorldScript();
+  initQualityFix();
   initVideoFilter();
   initLiveNewTab();
   initFollowNotify();

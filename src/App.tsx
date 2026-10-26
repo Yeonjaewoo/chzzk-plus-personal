@@ -60,7 +60,10 @@ import {
   ONLIVE_REFRESH,
   PIP_BUTTON,
   POWER_COLLECT_ENABLE,
+  PREFERRED_QUALITY,
+  PREFERRED_QUALITY_OPTIONS,
   PREVIEW_ENABLE,
+  QUALITY_FIX_ENABLE,
   RECORD_ENABLE,
   SUBSCRIBE_REMOVER,
   TAB_VIEWER_COUNT,
@@ -103,6 +106,8 @@ const NEEDS_RELOAD_KEYS: string[] = [
   MESSAGE_PIN_ENABLE,
   RECORD_ENABLE,
   CAPTURE_ENABLE,
+  QUALITY_FIX_ENABLE,
+  PREFERRED_QUALITY,
 ];
 
 const APP_VERSION = packageJson.version;
@@ -561,6 +566,21 @@ function App() {
                 <p className="menu-desc">페이지 요청을 가로채 광고 응답을 무효화합니다</p>
               </div>
             </Checkbox>
+
+            <Checkbox id={QUALITY_FIX_ENABLE}>
+              <div className="menu">
+                <p className="menu-title">시작 화질 고정 *</p>
+                <p className="menu-desc">새로 접속할 때 지정한 화질로 시작합니다</p>
+                <p className="menu-desc">Windows에서 1080p는 GRID 팝업을 유발할 수 있습니다</p>
+              </div>
+            </Checkbox>
+
+            <Select id={PREFERRED_QUALITY} options={PREFERRED_QUALITY_OPTIONS}>
+              <div className="menu depth-2 depth-last">
+                <p className="menu-title">선호 화질</p>
+                <p className="menu-desc">플레이어가 지원하는 화질 중 지정값으로 시작</p>
+              </div>
+            </Select>
 
             <div className="form-group depth-2 depth-last">
               <div className="menu">

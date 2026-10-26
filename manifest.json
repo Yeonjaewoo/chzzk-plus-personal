@@ -19,6 +19,12 @@
     },
     {
       "matches": ["*://chzzk.naver.com/*"],
+      "js": ["src/qualityLoader.ts"],
+      "run_at": "document_start",
+      "exclude_globs": ["*://api.chzzk.naver.com/*"]
+    },
+    {
+      "matches": ["*://chzzk.naver.com/*"],
       "js": ["src/adSkipLoader.ts"],
       "run_at": "document_start",
       "all_frames": true,
