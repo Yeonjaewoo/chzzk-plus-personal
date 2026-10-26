@@ -1,0 +1,92 @@
+name: Build installable extension
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - 'src/**'
+      - 'public/**'
+      - 'manifest.json'
+      - 'package.json'
+      - 'yarn.lock'
+      - 'vite.config.ts'
+      - 'tsconfig*.json'
+      - 'index.html'
+      - '.github/workflows/build-release.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: build-release
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Build and publish zip
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: yarn
+
+      - name: Install dependencies
+        run: yarn install --frozen-lockfile
+
+      - name: Test
+        run: yarn test
+
+      - name: Build
+        run: yarn build
+
+      - name: Package extension
+        run: |
+          set -euo pipefail
+          version="$(node -p "require('./package.json').version")"
+          short_sha="$(git rev-parse --short HEAD)"
+          (cd dist && zip -r ../chzzk-plus-extension.zip .)
+          echo "VERSION=${version}" >> "$GITHUB_ENV"
+          echo "SHORT_SHA=${short_sha}" >> "$GITHUB_ENV"
+
+      - name: Upload workflow artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: chzzk-plus-${{ env.VERSION }}-${{ env.SHORT_SHA }}
+          path: chzzk-plus-extension.zip
+          if-no-files-found: error
+          retention-days: 90
+
+      - name: Publish latest release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+
+          notes=$(printf '%s\n' \
+            "main 브랜치 최신 빌드입니다." \
+            "" \
+            "- 버전: ${VERSION}" \
+            "- 커밋: ${GITHUB_SHA}" \
+            "- 다운로드: chzzk-plus-extension.zip" \
+            "- 설치: 압축을 풀고 manifest.json이 보이는 폴더를 chrome://extensions 에 로드")
+
+          # 매 빌드마다 latest 릴리스와 태그를 현재 커밋으로 다시 만든다.
+          if gh release view latest >/dev/null 2>&1; then
+            gh release delete latest --yes --cleanup-tag
+          fi
+
+          gh release create latest chzzk-plus-extension.zip \
+            --title "Latest build (v${VERSION})" \
+            --notes "$notes" \
+            --target "$GITHUB_SHA" \
+            --latest

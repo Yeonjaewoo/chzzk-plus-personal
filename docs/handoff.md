@@ -142,6 +142,7 @@
 | `tests/powerCollect.test.ts`                            | 통나무 버튼·재생 조건 회귀 테스트 7개          |
 | `tests/quality.test.ts`                                 | 화질 정규화·백업/복원 회귀 테스트 8개          |
 | `tests/setup.ts`                                        | Node 26 + Vitest jsdom localStorage 스텁       |
+| `.github/workflows/build-release.yml`                   | main 푸시 시 테스트·빌드 후 latest 릴리스 zip  |
 
 ## 7. 검증
 
@@ -192,7 +193,17 @@ Vitest 0.34 의 jsdom 환경이 이 전역을 덮어쓰지 않으므로, `tests/
 
 ## 8. Windows
 
-`docs/windows-setup.md` 참고.
+`docs/windows-setup.md` 참고. **권장: 릴리스 zip 설치(빌드 불필요)**
+
+```text
+https://github.com/Yeonjaewoo/chzzk-plus-personal/releases/tag/latest
+```
+
+GitHub Actions(`Build installable extension`)가 `main` 푸시마다 테스트·빌드 후
+`chzzk-plus-extension.zip`을 `latest` 릴리스에 첨부한다. zip을 풀고 `manifest.json`이
+보이는 폴더를 `chrome://extensions`에 로드하면 된다.
+
+직접 수정·디버깅할 때만 빌드한다:
 
 ```powershell
 git clone https://github.com/Yeonjaewoo/chzzk-plus-personal.git
