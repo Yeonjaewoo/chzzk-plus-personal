@@ -2,21 +2,51 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import {
   WHEEL_VOLUME_DELTA_PER_STEP,
-  WHEEL_VOLUME_OSD_ID,
   WHEEL_VOLUME_STEP,
+  WHEEL_VOLUME_TOOLTIP_ID,
   refreshWheelVolume,
   resetWheelVolume,
   setWheelVolumeEnabled,
 } from '../src/feature/wheelVolume';
 
-type Player = { container: HTMLElement; video: HTMLVideoElement };
+type Player = {
+  container: HTMLElement;
+  video: HTMLVideoElement;
+  button: HTMLElement | null;
+  slider: HTMLElement | null;
+  nativeTooltip: HTMLElement | null;
+};
 
-const setupPlayer = (options: { id?: string; volume?: number; muted?: boolean } = {}): Player => {
+const rect = (left: number, top: number, width: number, height: number): DOMRect =>
+  ({
+    x: left,
+    y: top,
+    left,
+    top,
+    width,
+    height,
+    right: left + width,
+    bottom: top + height,
+    toJSON: () => ({}),
+  }) as DOMRect;
+
+const setupPlayer = (options: { id?: string; volume?: number; muted?: boolean; controls?: boolean } = {}): Player => {
   const id = options.id ?? 'live_player_layout';
+  const controls = options.controls ?? true;
   document.body.innerHTML = `
     <div id="${id}">
       <div class="pzp-pc">
         <video class="webplayer-internal-video"></video>
+        ${
+          controls
+            ? `<div class="pzp-pc__volume-control">
+                <button class="pzp-pc__volume-button">
+                  <span class="pzp-button__tooltip" style="position: relative; top: -52px; font-family: -apple-system, 'Malgun Gothic', Arial, sans-serif; font-size: 13px; font-weight: 400; line-height: normal; letter-spacing: normal; padding: 6px 12px; border-radius: 14px; background-color: rgba(0, 0, 0, 0.6); color: rgb(255, 255, 255);">음소거 해제 (m)</span>
+                </button>
+                <div class="pzp-pc__volume-slider" role="slider"></div>
+              </div>`
+            : ''
+        }
       </div>
     </div>`;
 
@@ -25,11 +55,21 @@ const setupPlayer = (options: { id?: string; volume?: number; muted?: boolean } 
   const video = container.querySelector('video');
   if (!video) throw new Error('video not found');
 
+  const button = container.querySelector<HTMLElement>('.pzp-pc__volume-button');
+  const slider = container.querySelector<HTMLElement>('.pzp-pc__volume-slider');
+  const nativeTooltip = container.querySelector<HTMLElement>('.pzp-button__tooltip');
+  const control = container.querySelector<HTMLElement>('.pzp-pc__volume-control');
+
+  if (button) button.getBoundingClientRect = () => rect(142, 306, 36, 36);
+  if (slider) slider.getBoundingClientRect = () => rect(184, 319, 100, 10);
+  if (nativeTooltip) nativeTooltip.getBoundingClientRect = () => rect(106, 254, 108, 29);
+  if (control) control.getBoundingClientRect = () => rect(142, 306, 142, 36);
+
   video.volume = options.volume ?? 0.5;
   video.muted = options.muted ?? false;
   refreshWheelVolume();
 
-  return { container, video };
+  return { container, video, button, slider, nativeTooltip };
 };
 
 const wheel = (target: EventTarget, deltaY: number, init: WheelEventInit = {}): WheelEvent => {
@@ -38,7 +78,16 @@ const wheel = (target: EventTarget, deltaY: number, init: WheelEventInit = {}): 
   return event;
 };
 
-const osd = () => document.getElementById(WHEEL_VOLUME_OSD_ID);
+const tooltip = (): HTMLElement | null => document.getElementById(WHEEL_VOLUME_TOOLTIP_ID);
+
+const originalFullscreenDescriptor = Object.getOwnPropertyDescriptor(document, 'fullscreenElement');
+
+const setFullscreenElement = (element: Element | null): void => {
+  Object.defineProperty(document, 'fullscreenElement', {
+    configurable: true,
+    get: () => element,
+  });
+};
 
 beforeEach(() => {
   resetWheelVolume();
@@ -47,18 +96,23 @@ beforeEach(() => {
 afterEach(() => {
   resetWheelVolume();
   document.body.replaceChildren();
+  if (originalFullscreenDescriptor) {
+    Object.defineProperty(document, 'fullscreenElement', originalFullscreenDescriptor);
+  } else {
+    delete (document as Document & { fullscreenElement?: Element | null }).fullscreenElement;
+  }
   vi.useRealTimers();
 });
 
 describe('마우스 휠 음량 조절', () => {
-  it('휠 한 칸당 5%씩 내린다', () => {
+  it('휠 한 칸당 5%씩 내리고 퍼센트 툴팁을 표시한다', () => {
     const { container, video } = setupPlayer({ volume: 0.5 });
 
     wheel(container, WHEEL_VOLUME_DELTA_PER_STEP);
 
     expect(video.volume).toBeCloseTo(0.5 - WHEEL_VOLUME_STEP, 5);
-    expect(osd()?.classList.contains('is-visible')).toBe(true);
-    expect(osd()?.textContent).toContain('45%');
+    expect(tooltip()?.classList.contains('is-visible')).toBe(true);
+    expect(tooltip()?.textContent).toBe('45%');
   });
 
   it('휠을 위로 굴리면 올리고 100%에서 멈춘다', () => {
@@ -69,7 +123,7 @@ describe('마우스 휠 음량 조절', () => {
 
     wheel(container, -WHEEL_VOLUME_DELTA_PER_STEP);
     expect(video.volume).toBe(1);
-    expect(osd()?.textContent).toContain('100%');
+    expect(tooltip()?.textContent).toBe('100%');
   });
 
   it('트랙패드처럼 작은 delta 도 누적해서 한 스텝으로 만든다', () => {
@@ -100,11 +154,12 @@ describe('마우스 휠 음량 조절', () => {
     wheel(container, WHEEL_VOLUME_DELTA_PER_STEP);
     expect(video.volume).toBe(0);
     expect(video.muted).toBe(true);
-    expect(osd()?.textContent).toContain('음소거');
+    expect(tooltip()?.textContent).toBe('0%');
 
     wheel(container, -WHEEL_VOLUME_DELTA_PER_STEP);
     expect(video.volume).toBeCloseTo(WHEEL_VOLUME_STEP, 5);
     expect(video.muted).toBe(false);
+    expect(tooltip()?.textContent).toBe('5%');
   });
 
   it('Ctrl/Meta/Alt/Shift+휠은 기본 동작을 건드리지 않는다', () => {
@@ -164,31 +219,37 @@ describe('마우스 휠 음량 조절', () => {
     expect(event.defaultPrevented).toBe(false);
   });
 
-  it('OSD 는 잠시 뒤 자동으로 사라진다', () => {
+  it('툴팁은 잠시 뒤 자동으로 사라진다', () => {
     vi.useFakeTimers();
     const { container } = setupPlayer({ volume: 0.5 });
 
     wheel(container, 100);
-    expect(osd()?.classList.contains('is-visible')).toBe(true);
+    expect(tooltip()?.classList.contains('is-visible')).toBe(true);
 
     vi.advanceTimersByTime(500);
-    expect(osd()?.classList.contains('is-visible')).toBe(true);
+    expect(tooltip()?.classList.contains('is-visible')).toBe(true);
 
-    vi.advanceTimersByTime(500);
-    expect(osd()?.classList.contains('is-visible')).toBe(false);
+    vi.advanceTimersByTime(400);
+    expect(tooltip()?.classList.contains('is-visible')).toBe(false);
   });
 
-  it('설정을 끄면 휠을 무시하고, 다시 켜면 동작한다', () => {
+  it('설정을 끄면 휠을 무시하고 툴팁도 제거한다', () => {
     const { container, video } = setupPlayer({ volume: 0.5 });
 
+    wheel(container, 100);
+    expect(tooltip()).not.toBeNull();
+
     setWheelVolumeEnabled(false);
+    expect(tooltip()).toBeNull();
+
     const event = wheel(container, 100);
     expect(event.defaultPrevented).toBe(false);
-    expect(video.volume).toBeCloseTo(0.5, 5);
+    expect(video.volume).toBeCloseTo(0.45, 5);
 
     setWheelVolumeEnabled(true);
     wheel(container, 100);
-    expect(video.volume).toBeCloseTo(0.45, 5);
+    expect(video.volume).toBeCloseTo(0.4, 5);
+    expect(tooltip()?.classList.contains('is-visible')).toBe(true);
   });
 
   it('VOD 플레이어(#player_layout)에도 붙는다', () => {
@@ -209,5 +270,60 @@ describe('마우스 휠 음량 조절', () => {
 
     wheel(second.container, -100);
     expect(second.video.volume).toBeCloseTo(0.55, 5);
+  });
+});
+
+describe('볼륨 퍼센트 툴팁', () => {
+  it('치지직 기본 툴팁 스타일을 복사한다', () => {
+    const { container } = setupPlayer({ volume: 0.5 });
+
+    wheel(container, 100);
+
+    const element = tooltip();
+    expect(element?.style.fontSize).toBe('13px');
+    expect(element?.style.fontWeight).toBe('400');
+    expect(element?.style.padding).toBe('6px 12px');
+    expect(element?.style.borderRadius).toBe('14px');
+    expect(element?.style.backgroundColor).toBe('rgba(0, 0, 0, 0.6)');
+    expect(element?.style.color).toBe('rgb(255, 255, 255)');
+  });
+
+  it('볼륨 슬라이더 시작점에서 40px 떨어진 위에 고정한다', () => {
+    const { container } = setupPlayer({ volume: 0.5 });
+
+    wheel(container, 100);
+
+    // 슬라이더 left 184 + 40 = 224, 버튼 top 306 - (네이티브 top -52 - 높이 29) = 283
+    expect(tooltip()?.style.left).toBe('224px');
+    expect(tooltip()?.style.top).toBe('283px');
+  });
+
+  it('툴팁을 화면(body)에 fixed 로 붙인다', () => {
+    const { container } = setupPlayer({ volume: 0.5 });
+
+    wheel(container, 100);
+
+    expect(tooltip()?.parentElement).toBe(document.body);
+  });
+
+  it('전체화면에서는 전체화면 요소 안에 붙인다', () => {
+    const { container } = setupPlayer({ volume: 0.5 });
+    setFullscreenElement(container);
+
+    wheel(container, 100);
+
+    expect(tooltip()?.parentElement).toBe(container);
+  });
+
+  it('볼륨 컨트롤이 없으면 플레이어 우측 하단 위쪽에 표시한다', () => {
+    const { container } = setupPlayer({ volume: 0.5, controls: false });
+    container.getBoundingClientRect = () => rect(0, 0, 800, 450);
+
+    wheel(container, 100);
+
+    // 컨테이너 right 800 - 48 = 752, bottom 450 - 16 = 434
+    expect(tooltip()?.textContent).toBe('45%');
+    expect(tooltip()?.style.left).toBe('752px');
+    expect(tooltip()?.style.top).toBe('434px');
   });
 });

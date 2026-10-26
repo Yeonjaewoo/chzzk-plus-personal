@@ -7,28 +7,62 @@
  * - 플레이어 컨테이너에만 non-passive 리스너를 붙여 문서 전체 스크롤 성능에 영향을 주지 않는다.
  * - 실제 <video>.volume 을 바꾸므로 치지직 자체 플레이어 볼륨 UI 도 함께 동기화된다.
  *
- * OSD 는 플레이어 컨테이너 안에 붙여 전체화면에서도 보이게 한다.
+ * 음량이 바뀌면 치지직 기본 버튼 툴팁과 같은 모양의 `45%` 툴팁을 볼륨 슬라이더 위에
+ * 표시한다. 툴팁은 document.fullscreenElement(또는 body)에 fixed 로 붙여 전체화면에서도
+ * 보이게 하고, 900ms 뒤 자동으로 사라진다.
  */
 import { PLAYER_LAYOUT_ID, VIDEO_LAYOUT_ID, WEBPLAYER_VIDEO } from '../constants/class';
 import { WHEEL_VOLUME_ENABLE } from '../constants/storage';
 import { isVideoPage } from '../utils/page';
 
-export const WHEEL_VOLUME_OSD_ID = 'czp-wheel-volume-osd';
+export const WHEEL_VOLUME_TOOLTIP_ID = 'czp-wheel-volume-tooltip';
 export const WHEEL_VOLUME_STEP = 0.05;
 export const WHEEL_VOLUME_DELTA_PER_STEP = 100;
-const OSD_HIDE_DELAY = 900;
-const STYLE_ID = 'czp-wheel-volume-style';
+const TOOLTIP_HIDE_DELAY = 900;
+const TOOLTIP_HORIZONTAL_OFFSET = 40;
+const TOOLTIP_FALLBACK_GAP = 12;
+const TOOLTIP_VIEWPORT_PADDING = 4;
+const STYLE_ID = 'czp-wheel-volume-tooltip-style';
 
 const AD_VIDEO_CONTAINER = '[data-role="adVideoContainerEl"]';
+const VOLUME_SLIDER_SELECTORS = [
+  '.pzp-pc__volume-slider',
+  '.pzp-pc-volume-slider',
+  '[class*="pzp"][class*="volume-slider"]',
+];
+const VOLUME_BUTTON_SELECTORS = [
+  '.pzp-pc__volume-button',
+  '.pzp-pc-volume-button',
+  '[class*="pzp"][class*="volume-button"]',
+];
+const VOLUME_CONTROL_SELECTORS = [
+  '.pzp-pc__volume-control',
+  '.pzp-pc-volume-control',
+  '[class*="pzp"][class*="volume-control"]',
+];
+const NATIVE_TOOLTIP_STYLE_PROPS = [
+  'font-family',
+  'font-size',
+  'font-weight',
+  'line-height',
+  'letter-spacing',
+  'padding',
+  'border-radius',
+  'background-color',
+  'color',
+] as const;
+
+type VolumeAnchor = {
+  slider: HTMLElement | null;
+  button: HTMLElement | null;
+  control: HTMLElement | null;
+};
 
 let initialized = false;
 let enabled = true;
 let attachedContainer: HTMLElement | null = null;
-let osdContainer: HTMLElement | null = null;
-let osd: HTMLElement | null = null;
-let osdLabel: HTMLElement | null = null;
-let osdFill: HTMLElement | null = null;
-let hideTimer: number | undefined;
+let tooltip: HTMLElement | null = null;
+let tooltipHideTimer: number | undefined;
 
 // 하나의 휠 제스처 동안 쌓인 delta. 방향이 바뀌면 버린다.
 let accumulated = 0;
@@ -70,118 +104,169 @@ const getPlayerContainer = (): HTMLElement | null => {
   return containers.find(container => container.querySelector('video')) ?? containers[0] ?? null;
 };
 
+const firstMatch = (container: HTMLElement, selectors: string[]): HTMLElement | null => {
+  for (const selector of selectors) {
+    const element = container.querySelector<HTMLElement>(selector);
+    if (element) return element;
+  }
+  return null;
+};
+
+const findVolumeAnchor = (container: HTMLElement): VolumeAnchor => {
+  return {
+    slider: firstMatch(container, VOLUME_SLIDER_SELECTORS),
+    button: firstMatch(container, VOLUME_BUTTON_SELECTORS),
+    control: firstMatch(container, VOLUME_CONTROL_SELECTORS),
+  };
+};
+
+const getTooltipMount = (): HTMLElement => {
+  const fullscreen = document.fullscreenElement;
+  return fullscreen instanceof HTMLElement ? fullscreen : document.body;
+};
+
 const ensureStyle = (): void => {
   if (document.getElementById(STYLE_ID)) return;
 
   const style = document.createElement('style');
   style.id = STYLE_ID;
   style.textContent = `
-#${WHEEL_VOLUME_OSD_ID} {
-  position: absolute;
-  right: 16px;
-  bottom: 72px;
-  z-index: 2147483000;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  min-width: 120px;
-  padding: 8px 12px;
-  border-radius: 10px;
-  background: rgba(0, 0, 0, 0.72);
-  color: #fff;
-  font-size: 13px;
-  font-weight: 600;
-  line-height: 1;
+#${WHEEL_VOLUME_TOOLTIP_ID} {
+  position: fixed;
+  z-index: 2147483647;
   pointer-events: none;
+  white-space: nowrap;
+  transform: translate(-50%, -100%);
+  transform-origin: 50% 100%;
+  padding: 6px 12px;
+  border-radius: 14px;
+  background: rgba(0, 0, 0, 0.6);
+  color: #fff;
+  font-family: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Segoe UI", "Malgun Gothic",
+    "맑은 고딕", helvetica, Roboto, Arial, sans-serif;
+  font-size: 13px;
+  font-weight: 400;
+  line-height: normal;
+  letter-spacing: normal;
   opacity: 0;
-  transform: translateY(4px);
-  transition: opacity 0.12s ease, transform 0.12s ease;
+  visibility: hidden;
 }
-#${WHEEL_VOLUME_OSD_ID}.is-visible {
+#${WHEEL_VOLUME_TOOLTIP_ID}.is-visible {
   opacity: 1;
-  transform: translateY(0);
-}
-#${WHEEL_VOLUME_OSD_ID} .czp-wheel-volume-label {
-  flex: 0 0 auto;
-  font-variant-numeric: tabular-nums;
-}
-#${WHEEL_VOLUME_OSD_ID} .czp-wheel-volume-bar {
-  position: relative;
-  flex: 1 1 auto;
-  height: 4px;
-  border-radius: 2px;
-  background: rgba(255, 255, 255, 0.28);
-  overflow: hidden;
-}
-#${WHEEL_VOLUME_OSD_ID} .czp-wheel-volume-fill {
-  display: block;
-  width: 0;
-  height: 100%;
-  border-radius: 2px;
-  background: #00e5a0;
-  transition: width 0.08s linear;
+  visibility: visible;
 }`;
   (document.head || document.documentElement).appendChild(style);
 };
 
-const removeOsd = (): void => {
-  if (hideTimer !== undefined) {
-    window.clearTimeout(hideTimer);
-    hideTimer = undefined;
-  }
-
-  osd?.remove();
-  osd = null;
-  osdLabel = null;
-  osdFill = null;
-  osdContainer = null;
-};
-
-const ensureOsd = (container: HTMLElement): void => {
+const ensureTooltip = (): HTMLElement => {
   ensureStyle();
 
-  if (osd && osdContainer === container && container.contains(osd)) return;
+  if (!tooltip) {
+    tooltip = document.createElement('div');
+    tooltip.id = WHEEL_VOLUME_TOOLTIP_ID;
+    tooltip.setAttribute('aria-hidden', 'true');
+  }
 
-  removeOsd();
-
-  const root = document.createElement('div');
-  root.id = WHEEL_VOLUME_OSD_ID;
-  root.setAttribute('role', 'status');
-  root.setAttribute('aria-live', 'polite');
-
-  const label = document.createElement('span');
-  label.className = 'czp-wheel-volume-label';
-
-  const bar = document.createElement('span');
-  bar.className = 'czp-wheel-volume-bar';
-
-  const fill = document.createElement('span');
-  fill.className = 'czp-wheel-volume-fill';
-  bar.appendChild(fill);
-
-  root.append(label, bar);
-  container.appendChild(root);
-
-  osd = root;
-  osdLabel = label;
-  osdFill = fill;
-  osdContainer = container;
+  const mount = getTooltipMount();
+  if (tooltip.parentElement !== mount) mount.appendChild(tooltip);
+  return tooltip;
 };
 
-const showOsd = (container: HTMLElement, volume: number): void => {
-  ensureOsd(container);
-  if (!osd || !osdLabel || !osdFill) return;
+const copyNativeTooltipStyle = (tooltipEl: HTMLElement, anchor: VolumeAnchor): void => {
+  const native = anchor.button?.querySelector<HTMLElement>('.pzp-button__tooltip');
+  if (!native) return;
 
-  const percent = Math.round(volume * 100);
-  osdLabel.textContent = percent === 0 ? '음소거' : `볼륨 ${percent}%`;
-  osdFill.style.width = `${percent}%`;
-  osd.classList.add('is-visible');
+  const nativeStyle = getComputedStyle(native);
+  for (const property of NATIVE_TOOLTIP_STYLE_PROPS) {
+    const value = nativeStyle.getPropertyValue(property);
+    if (value) tooltipEl.style.setProperty(property, value);
+  }
+};
 
-  if (hideTimer !== undefined) window.clearTimeout(hideTimer);
-  hideTimer = window.setTimeout(() => {
-    hideTimer = undefined;
-    osd?.classList.remove('is-visible');
-  }, OSD_HIDE_DELAY);
+const getVisibleRect = (element: HTMLElement | null): DOMRect | null => {
+  if (!element) return null;
+  const rect = element.getBoundingClientRect();
+  return rect.width > 0 || rect.height > 0 ? rect : null;
+};
+
+const getNativeTooltipGap = (anchor: VolumeAnchor): number => {
+  const native = anchor.button?.querySelector<HTMLElement>('.pzp-button__tooltip');
+  if (!native) return TOOLTIP_FALLBACK_GAP;
+
+  const nativeStyle = getComputedStyle(native);
+  const top = Number.parseFloat(nativeStyle.top);
+  const height = native.getBoundingClientRect().height;
+  if (!Number.isFinite(top) || height <= 0) return TOOLTIP_FALLBACK_GAP;
+
+  const gap = -top - height;
+  return gap > 0 ? gap : TOOLTIP_FALLBACK_GAP;
+};
+
+/**
+ * 치지직 기본 툴팁과 같은 위치(볼륨 슬라이더 위)에 퍼센트를 표시한다.
+ * 슬라이더가 접혀 있으면 왼쪽 + 40px 을 기준으로 잡아, 펼쳐졌을 때와 비슷한 위치를 유지한다.
+ */
+const positionTooltip = (tooltipEl: HTMLElement, container: HTMLElement, anchor: VolumeAnchor): void => {
+  const buttonRect = getVisibleRect(anchor.button);
+  const sliderRect = getVisibleRect(anchor.slider);
+  const controlRect = getVisibleRect(anchor.control);
+  const containerRect = container.getBoundingClientRect();
+
+  let centerX: number;
+  if (sliderRect) centerX = sliderRect.left + TOOLTIP_HORIZONTAL_OFFSET;
+  else if (buttonRect) centerX = buttonRect.left + buttonRect.width / 2;
+  else if (controlRect) centerX = controlRect.left + controlRect.width / 2;
+  else centerX = containerRect.right - 48;
+
+  const verticalRect = buttonRect ?? sliderRect ?? controlRect;
+  const top = verticalRect ? verticalRect.top - getNativeTooltipGap(anchor) : containerRect.bottom - 16;
+
+  // 툴팁 크기를 먼저 잰 뒤 화면 밖으로 나가지 않게 보정한다.
+  tooltipEl.style.left = '0px';
+  tooltipEl.style.top = '0px';
+  const tooltipRect = tooltipEl.getBoundingClientRect();
+  const halfWidth = tooltipRect.width / 2;
+  const minX = halfWidth + TOOLTIP_VIEWPORT_PADDING;
+  const maxX = Math.max(minX, window.innerWidth - halfWidth - TOOLTIP_VIEWPORT_PADDING);
+  const left = Math.max(minX, Math.min(centerX, maxX));
+
+  const minY = tooltipRect.height + TOOLTIP_VIEWPORT_PADDING;
+  const maxY = Math.max(minY, window.innerHeight - TOOLTIP_VIEWPORT_PADDING);
+  const clampedTop = Math.max(minY, Math.min(top, maxY));
+
+  tooltipEl.style.left = `${left}px`;
+  tooltipEl.style.top = `${clampedTop}px`;
+};
+
+const hideTooltip = (): void => {
+  if (tooltipHideTimer !== undefined) {
+    window.clearTimeout(tooltipHideTimer);
+    tooltipHideTimer = undefined;
+  }
+  tooltip?.classList.remove('is-visible');
+};
+
+const removeTooltip = (): void => {
+  hideTooltip();
+  tooltip?.remove();
+  tooltip = null;
+};
+
+const showTooltip = (container: HTMLElement, volume: number): void => {
+  const tooltipEl = ensureTooltip();
+  const anchor = findVolumeAnchor(container);
+
+  tooltipEl.textContent = `${Math.round(volume * 100)}%`;
+  copyNativeTooltipStyle(tooltipEl, anchor);
+  tooltipEl.classList.remove('is-visible');
+  positionTooltip(tooltipEl, container, anchor);
+  tooltipEl.classList.add('is-visible');
+
+  if (tooltipHideTimer !== undefined) window.clearTimeout(tooltipHideTimer);
+  tooltipHideTimer = window.setTimeout(() => {
+    tooltipHideTimer = undefined;
+    tooltip?.classList.remove('is-visible');
+  }, TOOLTIP_HIDE_DELAY);
 };
 
 /** 브라우저·OS 별 delta 단위를 픽셀 기준으로 맞춘다. */
@@ -222,7 +307,7 @@ const handleWheel = (event: WheelEvent, container: HTMLElement): void => {
 
   video.volume = next;
   video.muted = next === 0;
-  showOsd(container, next);
+  showTooltip(container, next);
 };
 
 const wheelListener = (event: WheelEvent): void => {
@@ -235,7 +320,7 @@ const detach = (): void => {
   attachedContainer = null;
   accumulated = 0;
   lastDirection = 0;
-  removeOsd();
+  removeTooltip();
 };
 
 /**
@@ -244,7 +329,7 @@ const detach = (): void => {
  */
 export const refreshWheelVolume = (): void => {
   if (!enabled) {
-    if (attachedContainer || osd) detach();
+    if (attachedContainer || tooltip) detach();
     return;
   }
 
@@ -275,9 +360,12 @@ export async function initWheelVolume(): Promise<void> {
     if (!(WHEEL_VOLUME_ENABLE in changes)) return;
     setWheelVolumeEnabled(changes[WHEEL_VOLUME_ENABLE].newValue !== false);
   });
+
+  // 전체화면 진입/해제 시 body 에 붙어 있던 툴팁이 가려질 수 있다. 다음 휠에 다시 붙인다.
+  document.addEventListener('fullscreenchange', hideTooltip);
 }
 
-/** 테스트·정리용. 리스너와 OSD, 주입한 스타일을 모두 제거한다. */
+/** 테스트·정리용. 리스너와 툴팁, 주입한 스타일을 모두 제거한다. */
 export const resetWheelVolume = (): void => {
   detach();
   enabled = true;
