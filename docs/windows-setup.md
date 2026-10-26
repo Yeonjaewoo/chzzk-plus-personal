@@ -65,6 +65,17 @@ https://github.com/Yeonjaewoo/chzzk-plus-personal/releases/download/latest/updat
 예: `C:\Users\<사용자>\CheesePlusUpdater\`에 두 파일을 둔다.
 `.cmd`와 `.ps1`은 반드시 같은 폴더에 있어야 한다.
 
+> **확장 폴더(`dist`) 안에 넣지 않는다.** 업데이터는 확장 폴더를 릴리스 내용으로
+> 통째로 교체(`robocopy /MIR`)하므로, 그 안에 있던 업데이터 파일이 삭제된다.
+> 실행 중인 스크립트가 스스로를 지우는 상황을 막기 위해 확장 폴더 안에서 실행하면
+> 스크립트가 거부한다. 확장 폴더와 업데이터 폴더를 분리해서 둔다.
+>
+> ```text
+> C:\Users\<사용자>\CheesePlus\
+> ├─ extension\   ← chrome://extensions 에 로드한 폴더
+> └─ updater\     ← update-extension.cmd, update-extension.ps1
+> ```
+
 ### B-3. GitHub 인증 준비
 
 비공개 저장소의 릴리스 자산을 받으려면 인증이 필요하다. 둘 중 하나를 쓴다.
