@@ -12,14 +12,15 @@
 
 ## 2. 확정 요구사항
 
-| 우선순위   | 기능                                               | 상태                          |
-| ---------- | -------------------------------------------------- | ----------------------------- |
-| 절대 1순위 | 광고 차단                                          | 구현 완료, 실사이트 검증 대기 |
-| 절대 1순위 | 그리드 우회 (Windows 1080p)                        | 진단 대기                     |
-| 필수       | 자동 통나무 수집                                   | 구현 완료, 실사이트 검증 대기 |
-| 필수       | 녹화                                               | 구현 완료, 실사이트 검증 대기 |
-| 필수       | 스크린샷                                           | 구현 완료, 실사이트 검증 대기 |
-| 추가 1순위 | 화질 고정, 채팅 필터, 사이드바 폴더, 데스크톱 알림 | 예정                          |
+| 우선순위   | 기능                                    | 상태                                |
+| ---------- | --------------------------------------- | ----------------------------------- |
+| 절대 1순위 | 광고 차단                               | 구현 완료, 실사이트 검증 대기       |
+| 절대 1순위 | 그리드 우회 (Windows 1080p)             | 진단 대기                           |
+| 필수       | 자동 통나무 수집                        | 구현 완료, 실사이트 검증 대기       |
+| 필수       | 녹화                                    | 구현 완료, 실사이트 검증 대기       |
+| 필수       | 스크린샷                                | 구현 완료, 실사이트 검증 대기       |
+| 추가 1순위 | 시작 화질 고정                          | 구현 완료, 확장 설치 상태 확인 대기 |
+| 추가 1순위 | 채팅 필터, 사이드바 폴더, 데스크톱 알림 | 예정                                |
 
 버릴 것: GC 모니터, 정적 로고 고정, 설정 테마·확대, 초기 가이드, 셀렉터 피커, 실험실 기능.
 
@@ -32,6 +33,7 @@
 | `f8763cf` | Veta 전체 차단 + Windows GRID 진단 수집기 |
 | `bf2776a` | 녹화·스크린샷 버튼 재활성화               |
 | `39eebdd` | 자동 통나무 다중 탭 리더·재생 조건 적용   |
+| `1b24d2b` | 시작 화질 고정 (localStorage 사전 주입)   |
 
 ### 광고 차단 (`public/ad-skip.js`)
 
@@ -70,6 +72,25 @@
 - 회귀 테스트 `tests/powerCollect.test.ts` 7개.
 - 아직 미구현: A의 본방(주 채널) 우선, 초기화 주기, 수집 통계. 필요할 때 별도 작업.
 
+### 시작 화질 고정 (`src/qualityLoader.ts`, `src/feature/qualityFix.ts`)
+
+- 치지직 플레이어는 `loadedmetadata` 시점에 localStorage `live-player-video-track`의
+  `{ label, width, height }`를 읽어 시작 화질을 복원한다. 실측에서 720p를 심고 새로고침하니
+  `videoHeight: 720`으로 재생됐다.
+- 품질 목록 클릭은 페이지의 캡처 리스너가 `!event.isTrusted`일 때 `stopPropagation()` 하므로
+  확장 프로그램의 합성 클릭으로는 화질을 바꿀 수 없다. `Event.isTrusted`는 non-configurable 이라
+  monkeypatch 도 불가능하다. 그래서 **DOM 클릭이 아니라 플레이어 초기화 전 저장값 주입** 방식을 쓴다.
+- `src/qualityLoader.ts`가 `document_start`에 설정을 읽어 `live-player-video-track`을 덮어쓴다.
+  SPA 이동은 `content.tsx`의 history 후킹에서 `syncQualityFix()`로 다시 주입한다.
+- 설정 키: `czp-quality-fix`(기본 OFF), `czp-preferred-quality`(기본 `1080p`).
+  설정 UI → **광고·화질**. 두 키 모두 `*` 표시되어 새로고침 배너가 뜬다.
+- 기능을 끄면 `czp-quality-fix-managed` / `czp-quality-fix-backup`으로 원래 사이트 값을 복원한다.
+  사용자가 그 사이 직접 화질을 바꿨다면 그 값을 덮어쓰지 않는다.
+- **한계**: 시작 화질만 고정한다. 재생 중 트래픽 저하로 사이트가 화질을 낮추는 것을 되돌리는
+  자동 재적용은 아직 없다. 필요하면 별도 작업으로 추가한다.
+- **Windows 주의**: 1080p로 시작하면 GRID 설치 팝업이 뜰 수 있다. GRID 우회 전까지는 720p 권장.
+  기능 자체가 기본 OFF이므로 기존 사용자에게는 영향이 없다.
+
 ## 4. 실측 조사 결과 (2026-10-26, macOS 크롬)
 
 - 현재 치지직 플레이어는 **React + MSE(HLS)**. 페이지 전체에 `__vue__` 없음.
@@ -80,12 +101,19 @@
   **Google IMA**(`imasdk.googleapis.com`, `s0.2mdn.net`)도 로드됨. IMA는 아직 차단하지 않음(관찰 단계).
 - Windows에서는 1080p 선택 시 **GRID 프로그램 설치 팝업**이 뜨고 재생이 멈춘다고 함.
   macOS에서는 재현되지 않음 → OS 기반 분기로 추정.
+- 플레이어 시작 화질은 localStorage `live-player-video-track`으로 복원된다.
+  값은 `{ label, width, height }`이며 `label`이 실제 트랙 선택 기준이다.
+- 품질 목록 `click`은 페이지 캡처 리스너가 `isTrusted === false`면 막는다.
+  `isTrusted`는 이벤트 인스턴스의 non-configurable 속성이라 우회 스크립트로 바꿀 수 없다.
+- 실측: 720p 페이로드를 localStorage에 심고 새로고침 → `videoHeight: 720` 확인.
+  (macOS 크롬, 2026-10-26)
 
 ## 5. 다음 작업
 
 1. **Windows GRID 진단 수집** — `docs/grid-diagnosis.md` 절차대로 `copy(__czpDiagnose())` 실행 후 JSON 확보.
 2. 받은 JSON의 `captured`에서 GRID/P2P 필드 확인 → `ad-skip.js`에 제거 규칙 추가.
-3. **화질 고정** — 플레이어 설정 메뉴 클릭 기반 고정 + 주기적 재적용.
+3. **화질 고정 확장 설치 상태 확인** — 설정 ON + 720p → 새로고침 → `videoHeight` 확인.
+   시작 화질만 고정하므로, 재생 중 자동 재적용이 필요하면 별도 작업으로 추가한다.
 4. **녹화·스크린샷·자동 통나무 실사이트 검증** — 아래 7-1, 7-2 절차.
 5. 채팅 필터 → 사이드바 폴더 → 데스크톱 알림.
 
@@ -95,6 +123,9 @@
 | ------------------------------------------------------- | ---------------------------------------------- |
 | `public/ad-skip.js`                                     | 광고 차단 + GRID 진단 수집기 (MAIN world)      |
 | `src/adSkipLoader.ts`                                   | 광고 차단 설정 전달 (document_start)           |
+| `src/qualityLoader.ts`                                  | 시작 화질 저장값 주입 (document_start)         |
+| `src/feature/qualityFix.ts`                             | SPA 이동·설정 변경 시 화질 저장값 동기화       |
+| `src/utils/quality.ts`                                  | 화질 페이로드, 원본 백업·복원                  |
 | `src/constants/storage.ts`                              | 설정 키 (`AD_SKIP_ENABLE` 등)                  |
 | `src/background.ts`                                     | 기본값 등록                                    |
 | `src/App.tsx`                                           | 설정 UI. `section-ads` = 광고·화질             |
@@ -109,18 +140,24 @@
 | `tests/adSkip.test.ts`                                  | 광고 차단 회귀 테스트 12개                     |
 | `tests/capture.test.ts`                                 | 녹화·스크린샷 회귀 테스트 6개                  |
 | `tests/powerCollect.test.ts`                            | 통나무 버튼·재생 조건 회귀 테스트 7개          |
+| `tests/quality.test.ts`                                 | 화질 정규화·백업/복원 회귀 테스트 8개          |
+| `tests/setup.ts`                                        | Node 26 + Vitest jsdom localStorage 스텁       |
 
 ## 7. 검증
 
 ```sh
 npx --yes yarn@1.22.22 install --frozen-lockfile
-npx --yes yarn@1.22.22 test     # 32/32 통과
+npx --yes yarn@1.22.22 test     # 40/40 통과
 npx --yes yarn@1.22.22 build    # 성공
 npx --yes yarn@1.22.22 lint     # 실패: src/utils/trace.ts 의 기존 오류 1건 (업스트림 원본 문제)
 ```
 
 `lint` 오류는 우리 변경과 무관한 **기존 업스트림 문제**다. 고칠 때는 별도 커밋으로 분리한다.
 변경 파일만 대상으로 한 ESLint 검사는 통과한다.
+
+Node 22+ / 26 은 `localStorage` 전역을 실험적으로 정의하지만 옵션이 없으면 `undefined`다.
+Vitest 0.34 의 jsdom 환경이 이 전역을 덮어쓰지 않으므로, `tests/setup.ts`에서 테스트용
+인메모리 저장소를 주입한다. (실제 확장 프로그램 동작과는 무관)
 
 ## 7-1. 녹화·스크린샷 수동 검증
 
@@ -139,6 +176,19 @@ npx --yes yarn@1.22.22 lint     # 실패: src/utils/trace.ts 의 기존 오류 1
 4. 영상을 일시정지한 뒤 60초 동안 새 요청이 없는지 확인. 재생하면 다시 발생해야 한다.
 5. 치지직 탭을 2개 열어 두고, 두 탭에서 동시에 `claims/...` PUT 이 발생하지 않는지 확인.
    (한 탭만 리더. 다른 탭은 45초 lease 만료 후 이어받음)
+
+## 7-3. 시작 화질 고정 수동 검증
+
+1. `yarn build` → `chrome://extensions`에서 확장 새로고침 → 치지직 탭 완전 새로고침.
+2. 설정 → **광고·화질** → `시작 화질 고정` ON, `선호 화질` 720p 선택 → 새로고침 배너로 재접속.
+3. 라이브 진입 후 DevTools Console:
+   `document.querySelector('video').videoHeight` → `720` 인지 확인.
+   플레이어 설정 → 해상도에서도 720p가 선택되어 있어야 한다.
+4. 홈으로 나갔다가 다른 라이브로 SPA 이동해도 720p로 시작하는지 확인.
+5. 기능 OFF 후 새로고침 → 원래 화질로 복원되는지 확인.
+   `localStorage.getItem('live-player-video-track')` 값도 함께 확인한다.
+6. Windows에서 1080p로도 시험하되 GRID 팝업이 뜨면 즉시 720p로 되돌리고,
+   `copy(__czpDiagnose())` 결과를 `docs/grid-diagnosis.md` 절차에 따라 남긴다.
 
 ## 8. Windows
 
