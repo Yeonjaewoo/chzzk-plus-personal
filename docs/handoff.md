@@ -1,7 +1,7 @@
 # 작업 인계 노트 (Handoff)
 
 새 세션/새 PC에서 이어서 작업할 때 이 파일부터 읽는다.
-최종 갱신: 2026-10-27
+최종 갱신: 2026-10-28
 
 ## 1. 프로젝트
 
@@ -9,7 +9,7 @@
 - 저장소: `https://github.com/Yeonjaewoo/chzzk-plus-personal` (**private**)
 - `origin` = 내 저장소, `upstream` = `kyechan99/chzzk-plus` (MIT, 원작자 표기 유지)
 - 기준 버전: 업스트림 v2.0.8 (`fb3f219`)
-- 현재 버전: v2.3.1 (볼륨 퍼센트 툴팁 포함)
+- 현재 버전: v2.4.0 (화면 정리·공지사항 아이콘 포함)
 
 ## 2. 확정 요구사항
 
@@ -22,6 +22,8 @@
 | 필수       | 스크린샷                                | 구현 완료, 실사이트 검증 대기       |
 | 추가 1순위 | 시작 화질 고정                          | 구현 완료, 확장 설치 상태 확인 대기 |
 | 추가 1순위 | 마우스 휠 음량 조절                     | 구현 완료, Windows 실사용 검증 대기 |
+| 추가 1순위 | 화면 정리 (사이드바·헤더 숨김)          | 구현 완료, Windows 실사용 검증 대기 |
+| 추가 1순위 | 공지사항 아이콘                         | 구현 완료, Windows 실사용 검증 대기 |
 | 추가 1순위 | 채팅 필터, 사이드바 폴더, 데스크톱 알림 | 예정                                |
 
 버릴 것: GC 모니터, 정적 로고 고정, 설정 테마·확대, 초기 가이드, 셀렉터 피커, 실험실 기능.
@@ -45,6 +47,7 @@
 | (v2.2.0)  | 팔로잉 목록 자동 펼침·오프라인 숨김       |
 | (v2.3.0)  | 플레이어 마우스 휠 음량 조절              |
 | (v2.3.1)  | 치지직 기본 스타일 볼륨 퍼센트 툴팁       |
+| (v2.4.0)  | 화면 정리 + 공지사항 아이콘               |
 
 ### 릴리스 zip 자동화 (`.github/workflows/build-release.yml`)
 
@@ -89,7 +92,7 @@
   - `%LOCALAPPDATA%\CheesePlusUpdater\backups`에 최근 5개 백업
   - `robocopy /MIR`로 교체 후 `manifest.json`/`build-info.json` 검증, 실패 시 자동 복원
   - 소스 저장소 루트(`.git`/`src`)는 실수 방지를 위해 거부
-- `tests/buildInfo.test.ts` 8개, `tests/releaseNotes.test.ts` 13개, `tests/followingList.test.ts` 9개, `tests/wheelVolume.test.ts` 18개 추가. 전체 테스트 97개.
+- `tests/buildInfo.test.ts` 8개, `tests/releaseNotes.test.ts` 13개, `tests/followingList.test.ts` 9개, `tests/wheelVolume.test.ts` 18개, `tests/layoutCleanup.test.ts` 17개 추가. 전체 테스트 114개.
 - **한계**: Mac에는 PowerShell이 없어 스크립트 자체를 실행 검증하지 못했다.
   Windows에서 2.0.9 → 2.1.0 첫 업데이트와 2.1.0 → 다음 빌드 자동 재로드를 확인해야 한다.
 
@@ -210,6 +213,31 @@
 - 설정 변경은 `chrome.storage.onChanged`로 즉시 반영된다. 새로고침 불필요.
 - 회귀 테스트 `tests/wheelVolume.test.ts` 18개.
 
+### 화면 정리 (`src/feature/layoutCleanup.ts`)
+
+- 설정 → **화면 정리**에 사이드바 단어 필터, 기본 메뉴 숨김, 헤더 탭 숨김,
+  스튜디오·치즈·치트키 버튼 숨김, 공지사항 아이콘을 추가. 숨김 기능은 모두 기본 OFF.
+- **사이드바 단어 필터**: 섹션 제목(또는 `aria-label`)에 키워드가 포함되면 섹션 전체를 숨긴다.
+  기본 키워드는 `인기 카테고리`, `방송 일정`, `파트너`, `서비스 바로가기`이며 기능이 꺼져 있어도
+  체크된 상태로 준비된다. 직접 추가 키워드는 최대 20개, 공백·대소문자 차이는 무시한다.
+- **기본 메뉴 숨김**: `/lives`, `/clips`, `/category`, `/schedule`, `/following`, `/cheezefarm` 중
+  최대 5개를 href 로 찾아 숨긴다. 상단 메뉴가 모두 사라지지 않도록 1개는 남긴다.
+- **헤더 탭 숨김**: `게임`, `e스포츠`, `스포츠`, `엔터+` 4개. 4개를 모두 선택하면 탭 영역 자체를
+  숨기고, 설정 UI에는 `전체 선택`/`전체 해제` 버튼이 있다.
+- **헤더 버튼 숨김**: 스튜디오는 `studio.chzzk.naver.com` 링크의 감싸개, 치즈·치트키는
+  `game.naver.com/profile#cash`/`#cheat_key` 링크의 감싸개를 숨긴다. 각각 독립 토글.
+- 숨김 표시는 `data-czp-layout-hidden="true"` + 전용 `<style>`의 `display: none !important`.
+  content observer 의 `attributeFilter`에 포함되지 않아 재조정 루프를 만들지 않는다.
+- **공지사항 아이콘**: 기본 OFF. 알림 버튼 오른쪽, 치트키 버튼 앞에 확성기 아이콘을 넣는다.
+  클릭하면 알림과 같은 드롭다운(`#czp-notice-panel`)으로 최근 공지 8개를 보여준다.
+  `https://notice.naver.com/api/v1/services/CHZZK/notices?...`를 페이지 origin에서 직접 읽으며
+  CORS 가 `chzzk.naver.com` 을 허용하므로 새 host permission 은 추가하지 않았다.
+  응답은 `src/utils/notice.ts`에서 검증하고, 링크는 `notice.naver.com`/`chzzk.naver.com`만 허용한다.
+  5분 캐시, 실패 시 `다시 시도`, 바깥 클릭·ESC 닫기, 스크롤·리사이즈 시 위치 재계산.
+- SPA 전환과 자동 새로고침 후 `content.tsx` → `refreshLayoutCleanup()`이 마커를 지우고 다시 적용한다.
+  사이드바/헤더가 다시 그려져도 중복 아이콘·리스너 없이 재사용한다.
+- 회귀 테스트 `tests/layoutCleanup.test.ts` 17개.
+
 ## 4. 실측 조사 결과 (2026-10-26, macOS 크롬)
 
 - 현재 치지직 플레이어는 **React + MSE(HLS)**. 페이지 전체에 `__vue__` 없음.
@@ -248,54 +276,61 @@
    시작 화질만 고정하므로, 재생 중 자동 재적용이 필요하면 별도 작업으로 추가한다.
 5. **녹화·스크린샷·자동 통나무 실사이트 검증** — 아래 7-1, 7-2 절차.
 6. **마우스 휠 음량 조절·볼륨 툴팁 Windows 실사용 검증** — 아래 7-5 절차.
-7. 채팅 필터 → 사이드바 폴더 → 데스크톱 알림.
+7. **화면 정리·공지사항 아이콘 Windows 실사용 검증** — 아래 7-6 절차.
+8. 채팅 필터 → 사이드바 폴더 → 데스크톱 알림.
 
 ## 6. 주요 파일
 
-| 경로                                                    | 역할                                           |
-| ------------------------------------------------------- | ---------------------------------------------- |
-| `public/ad-skip.js`                                     | 광고 차단 + GRID 우회 + 진단 (MAIN world)      |
-| `scripts/mainWorldContentScript.ts`                     | 빌드 manifest 에 MAIN world 정적 주입 추가     |
-| `scripts/buildInfo.ts`                                  | 빌드별 `build-info.json` 생성                  |
-| `scripts/releaseNotes.ts`                               | 버전·빌드별 릴리스 노트 생성                   |
-| `scripts/update-extension.ps1`                          | Windows 자동 업데이터                          |
-| `scripts/update-extension.cmd`                          | 업데이터 더블클릭 래퍼                         |
-| `src/utils/buildInfo.ts`                                | 주입된 빌드 정보, buildId 비교                 |
-| `src/constants/update.ts`                               | 업데이트 메시지·알람·storage 키                |
-| `src/adSkipLoader.ts`                                   | 광고 차단 설정 전달 (document_start)           |
-| `src/qualityLoader.ts`                                  | 시작 화질 저장값 주입 (document_start)         |
-| `src/feature/qualityFix.ts`                             | SPA 이동·설정 변경 시 화질 저장값 동기화       |
-| `src/utils/quality.ts`                                  | 화질 페이로드, 원본 백업·복원                  |
-| `src/feature/followingList.ts`                          | 팔로잉 자동 펼침·오프라인 채널 숨김            |
-| `src/feature/wheelVolume.ts`                            | 플레이어 마우스 휠 음량 조절·볼륨 툴팁         |
-| `src/utils/sidebar.ts`                                  | 팔로잉 nav 탐색, 채널/라이브 판별              |
-| `src/constants/storage.ts`                              | 설정 키 (`AD_SKIP_ENABLE` 등)                  |
-| `src/background.ts`                                     | 기본값 등록                                    |
-| `src/App.tsx`                                           | 설정 UI. `section-ads` = 광고·화질             |
-| `src/feature/powerCollect.ts`                           | 자동 통나무 (API + 버튼 + 리더)                |
-| `src/utils/powerDom.ts`                                 | 통나무 버튼 판별, 재생 상태 확인               |
-| `src/feature/recordCapture.ts`                          | 녹화·스크린샷 버튼 마운트                      |
-| `src/utils/capture.ts`                                  | 메인 영상 선택, 파일명/MIME, 다운로드/클립보드 |
-| `src/components/button/RecordButton/RecordButton.tsx`   | 녹화                                           |
-| `src/components/button/CaptureButton/CaptureButton.tsx` | 스크린샷                                       |
-| `src/page/live.ts`, `src/page/video.ts`                 | 녹화/스크린샷 마운트 지점                      |
-| `public/inject.js`                                      | MAIN world 주입 (현재 fiber로 채팅 처리)       |
-| `tests/adSkip.test.ts`                                  | 광고 차단·GRID 회귀 테스트 21개                |
-| `tests/buildInfo.test.ts`                               | 빌드 메타데이터·버전 동기화 테스트 8개         |
-| `tests/releaseNotes.test.ts`                            | 릴리스 노트 분류·렌더링 테스트 13개            |
-| `tests/capture.test.ts`                                 | 녹화·스크린샷 회귀 테스트 6개                  |
-| `tests/powerCollect.test.ts`                            | 통나무 버튼·재생 조건 회귀 테스트 7개          |
-| `tests/quality.test.ts`                                 | 화질 정규화·백업/복원 회귀 테스트 8개          |
-| `tests/followingList.test.ts`                           | 팔로잉 목록 정리 회귀 테스트 9개               |
-| `tests/wheelVolume.test.ts`                             | 휠 음량 조절·볼륨 툴팁 회귀 테스트 18개        |
-| `tests/setup.ts`                                        | Node 26 + Vitest jsdom localStorage 스텁       |
-| `.github/workflows/build-release.yml`                   | main 푸시 시 테스트·빌드 후 latest 릴리스 zip  |
+| 경로                                                     | 역할                                           |
+| -------------------------------------------------------- | ---------------------------------------------- |
+| `public/ad-skip.js`                                      | 광고 차단 + GRID 우회 + 진단 (MAIN world)      |
+| `scripts/mainWorldContentScript.ts`                      | 빌드 manifest 에 MAIN world 정적 주입 추가     |
+| `scripts/buildInfo.ts`                                   | 빌드별 `build-info.json` 생성                  |
+| `scripts/releaseNotes.ts`                                | 버전·빌드별 릴리스 노트 생성                   |
+| `scripts/update-extension.ps1`                           | Windows 자동 업데이터                          |
+| `scripts/update-extension.cmd`                           | 업데이터 더블클릭 래퍼                         |
+| `src/utils/buildInfo.ts`                                 | 주입된 빌드 정보, buildId 비교                 |
+| `src/constants/update.ts`                                | 업데이트 메시지·알람·storage 키                |
+| `src/adSkipLoader.ts`                                    | 광고 차단 설정 전달 (document_start)           |
+| `src/qualityLoader.ts`                                   | 시작 화질 저장값 주입 (document_start)         |
+| `src/feature/qualityFix.ts`                              | SPA 이동·설정 변경 시 화질 저장값 동기화       |
+| `src/utils/quality.ts`                                   | 화질 페이로드, 원본 백업·복원                  |
+| `src/feature/followingList.ts`                           | 팔로잉 자동 펼침·오프라인 채널 숨김            |
+| `src/feature/wheelVolume.ts`                             | 플레이어 마우스 휠 음량 조절·볼륨 툴팁         |
+| `src/feature/layoutCleanup.ts`                           | 화면 정리·공지사항 아이콘·드롭다운             |
+| `src/utils/layoutCleanup.ts`                             | 화면 정리 설정 정규화·키워드 매칭              |
+| `src/utils/notice.ts`                                    | 공지 API 응답 검증·URL 안전화·날짜 포맷        |
+| `src/constants/layout.ts`                                | 메뉴/탭/키워드/공지 API 상수                   |
+| `src/components/layoutCleanup/LayoutCleanupSettings.tsx` | 화면 정리 설정 UI                              |
+| `src/utils/sidebar.ts`                                   | 팔로잉 nav 탐색, 채널/라이브 판별              |
+| `src/constants/storage.ts`                               | 설정 키 (`AD_SKIP_ENABLE` 등)                  |
+| `src/background.ts`                                      | 기본값 등록                                    |
+| `src/App.tsx`                                            | 설정 UI. `section-ads` = 광고·화질             |
+| `src/feature/powerCollect.ts`                            | 자동 통나무 (API + 버튼 + 리더)                |
+| `src/utils/powerDom.ts`                                  | 통나무 버튼 판별, 재생 상태 확인               |
+| `src/feature/recordCapture.ts`                           | 녹화·스크린샷 버튼 마운트                      |
+| `src/utils/capture.ts`                                   | 메인 영상 선택, 파일명/MIME, 다운로드/클립보드 |
+| `src/components/button/RecordButton/RecordButton.tsx`    | 녹화                                           |
+| `src/components/button/CaptureButton/CaptureButton.tsx`  | 스크린샷                                       |
+| `src/page/live.ts`, `src/page/video.ts`                  | 녹화/스크린샷 마운트 지점                      |
+| `public/inject.js`                                       | MAIN world 주입 (현재 fiber로 채팅 처리)       |
+| `tests/adSkip.test.ts`                                   | 광고 차단·GRID 회귀 테스트 21개                |
+| `tests/buildInfo.test.ts`                                | 빌드 메타데이터·버전 동기화 테스트 8개         |
+| `tests/releaseNotes.test.ts`                             | 릴리스 노트 분류·렌더링 테스트 13개            |
+| `tests/capture.test.ts`                                  | 녹화·스크린샷 회귀 테스트 6개                  |
+| `tests/powerCollect.test.ts`                             | 통나무 버튼·재생 조건 회귀 테스트 7개          |
+| `tests/quality.test.ts`                                  | 화질 정규화·백업/복원 회귀 테스트 8개          |
+| `tests/followingList.test.ts`                            | 팔로잉 목록 정리 회귀 테스트 9개               |
+| `tests/wheelVolume.test.ts`                              | 휠 음량 조절·볼륨 툴팁 회귀 테스트 18개        |
+| `tests/layoutCleanup.test.ts`                            | 화면 정리·공지 파싱 회귀 테스트 17개           |
+| `tests/setup.ts`                                         | Node 26 + Vitest jsdom localStorage 스텁       |
+| `.github/workflows/build-release.yml`                    | main 푸시 시 테스트·빌드 후 latest 릴리스 zip  |
 
 ## 7. 검증
 
 ```sh
 npx --yes yarn@1.22.22 install --frozen-lockfile
-npx --yes yarn@1.22.22 test     # 97/97 통과
+npx --yes yarn@1.22.22 test     # 114/114 통과
 npx --yes yarn@1.22.22 build    # 성공, dist/build-info.json 생성
 npx --yes yarn@1.22.22 lint     # 실패: src/utils/trace.ts 의 기존 오류 1건 (업스트림 원본 문제)
 ```
@@ -359,6 +394,26 @@ Vitest 0.34 의 jsdom 환경이 이 전역을 덮어쓰지 않으므로, `tests/
 6. 전체화면에서도 툴팁이 보이는지, SPA 로 다른 방송·다시보기로 이동한 뒤에도
    휠이 동작하는지 확인.
 7. 옵션을 OFF로 바꾸면 새로고침 없이 휠 음량 조절과 툴팁이 멈추는지 확인.
+
+## 7-6. 화면 정리·공지사항 아이콘 수동 검증
+
+1. 설정 → **화면 정리**에서 `사이드바 단어 필터`를 ON으로 바꾼다.
+   기본 키워드 4개가 체크되어 있는지 확인한다.
+2. 치지직 새로고침 → 사이드바에서 `인기 카테고리`, `방송 일정`, `파트너`,
+   `서비스 바로가기` 섹션이 사라지는지 확인한다. 새로고침 없이도 반영되어야 한다.
+3. `기본 메뉴 숨김`에서 2~5개를 선택 → 사이드바 상단 메뉴에서 해당 항목만 사라지는지 확인한다.
+   5개를 넘게 선택할 수 없고, 최소 1개는 남는지 확인한다.
+4. `헤더 탭 숨김`에서 `게임`, `e스포츠`를 선택 → 상단 주제 탭에서만 사라지는지 확인한다.
+   `전체 선택` → 탭 영역이 통째로 사라지고, `전체 해제` → 원래대로 돌아오는지 확인한다.
+5. `스튜디오`, `치즈`, `치트키`를 각각 켜고 끄며 해당 버튼만 사라지고 알림 버튼은 남는지 확인한다.
+6. `공지사항 아이콘`을 ON → 알림 버튼 오른쪽에 확성기 아이콘이 생기는지 확인한다.
+   클릭 → 최근 공지 목록이 드롭다운으로 표시되고, 항목 클릭 시 공지 페이지가 새 탭으로 열린다.
+   바깥 클릭·ESC 로 닫히는지, 스크롤·창 크기 변경 시 위치가 따라오는지 확인한다.
+7. DevTools → Network 에서 `notice.naver.com` 요청이 200이고 CORS 오류가 없는지 확인한다.
+   비행기 모드 등으로 실패를 만들면 `다시 시도` 버튼이 보여야 한다.
+8. 홈 → 라이브 → 다시보기로 SPA 이동한 뒤에도 숨김 상태와 공지 아이콘이 중복 없이
+   유지되는지 확인한다. 새로고침 후에도 설정이 유지되는지 확인한다.
+9. 모든 옵션을 OFF → 새로고침 없이 원래 UI 로 돌아오는지 확인한다.
 
 ## 8. Windows
 

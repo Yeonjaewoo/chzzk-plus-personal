@@ -21,6 +21,7 @@ import { initChatColor } from './feature/chatColor';
 import { initQualityFix, syncQualityFix } from './feature/qualityFix';
 import { initFollowingList } from './feature/followingList';
 import { initWheelVolume } from './feature/wheelVolume';
+import { initLayoutCleanup } from './feature/layoutCleanup';
 
 /**
  * MAIN world(페이지 컨텍스트)에서 동작하는 inject.js 를 주입한다.
@@ -111,6 +112,8 @@ const isIgnoredMutationTarget = (target: Node): boolean => {
         '#chzzk-plus-capture-btns',
         '#chzzk-plus-screen-guard',
         '#chzzk-plus-favorite-btn',
+        '#czp-notice-item',
+        '#czp-notice-panel',
       ].join(','),
     ),
   );
@@ -223,6 +226,7 @@ function installChildStyleObserver($layout: HTMLElement) {
   initChatEmojiSearch();
   initFollowingList();
   initWheelVolume();
+  initLayoutCleanup();
   installRouteChangeObserver();
   installDocumentLayoutObserver();
   notifyContentReady();

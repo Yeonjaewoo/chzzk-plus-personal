@@ -17,8 +17,30 @@ export const getSidebarNavs = (): HTMLElement[] => {
 };
 
 export const getSidebarNavTitle = (nav: Element): string => {
+  // 인기 카테고리처럼 제목 요소 없이 nav 의 aria-label 로만 이름을 가진 섹션도 있다.
+  const ariaLabel = normalizeText(nav.getAttribute('aria-label'));
+  if (ariaLabel) return ariaLabel;
+
+  // 제목이 header div 안에 들어 있는 섹션(방송일정·파트너)도 있다.
+  // li 안의 strong 은 항목 이름일 수 있으므로 nav 바로 아래 또는 header 바로 아래만 본다.
   const heading = nav.querySelector(
-    ':scope > h1, :scope > h2, :scope > h3, :scope > strong, :scope > [role="heading"]',
+    [
+      ':scope > h1',
+      ':scope > h2',
+      ':scope > h3',
+      ':scope > strong',
+      ':scope > [role="heading"]',
+      ':scope > div > h1',
+      ':scope > div > h2',
+      ':scope > div > h3',
+      ':scope > div > strong',
+      ':scope > div > [role="heading"]',
+      ':scope > header > h1',
+      ':scope > header > h2',
+      ':scope > header > h3',
+      ':scope > header > strong',
+      ':scope > header > [role="heading"]',
+    ].join(', '),
   );
   const headingText = normalizeText(heading?.textContent);
   if (headingText) return headingText;

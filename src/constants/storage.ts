@@ -201,3 +201,14 @@ export const LAYOUT_CUSTOM_ENABLE = 'czp-layout-custom'; // 기능 on/off (드�
 export const LAYOUT_CUSTOM_PERSIST = 'czp-layout-custom-persist'; // 항상 적용(페이지 이동/새로고침에도 저장값 반영)
 export const LAYOUT_SIDEBAR_WIDTH = 'czp-layout-sidebar-width'; // px (기본 240)
 export const LAYOUT_CHAT_WIDTH = 'czp-layout-chat-width'; // px (기본 353)
+
+// 화면 정리 (사이드바 키워드 필터·메뉴/헤더 숨김·공지 아이콘)
+export const LAYOUT_WORD_FILTER_ENABLE = 'czp-layout-word-filter-enable';
+export const LAYOUT_WORD_FILTER_DEFAULTS = 'czp-layout-word-filter-defaults';
+export const LAYOUT_WORD_FILTER_CUSTOM = 'czp-layout-word-filter-custom';
+export const LAYOUT_HIDDEN_MENUS = 'czp-layout-hidden-menus';
+export const LAYOUT_HIDDEN_HEADER_TABS = 'czp-layout-hidden-header-tabs';
+export const LAYOUT_HIDE_STUDIO = 'czp-layout-hide-studio';
+export const LAYOUT_HIDE_CHEESE = 'czp-layout-hide-cheese';
+export const LAYOUT_HIDE_CHEATKEY = 'czp-layout-hide-cheatkey';
+export const NOTICE_ICON_ENABLE = 'czp-notice-icon-enable';

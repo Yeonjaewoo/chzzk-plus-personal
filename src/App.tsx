@@ -10,6 +10,7 @@ import List from './components/List/List';
 import FavoriteGroupManager from './components/favoriteGroupManager/FavoriteGroupManager';
 import SettingsNav, { SettingsNavItem } from './components/nav/settingsNav/SettingsNav';
 import ReloadBanner from './components/ReloadBanner/ReloadBanner';
+import LayoutCleanupSettings from './components/layoutCleanup/LayoutCleanupSettings';
 
 import {
   AD_SKIP_ENABLE,
@@ -80,6 +81,7 @@ import { BUILD_INFO } from './utils/buildInfo';
 
 const NAV_ITEMS: SettingsNavItem[] = [
   { id: 'section-sidebar', label: '사이드바' },
+  { id: 'section-cleanup', label: '화면 정리' },
   { id: 'section-channel', label: '채널' },
   { id: 'section-player', label: '플레이어' },
   { id: 'section-live', label: '생방송' },
@@ -233,6 +235,9 @@ function App() {
             </div>
           </div>
         </div>
+
+        <hr />
+        <LayoutCleanupSettings />
 
         <hr />
         <div className="setting-group" id="section-channel">
