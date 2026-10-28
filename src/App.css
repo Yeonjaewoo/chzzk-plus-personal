@@ -461,6 +461,94 @@
   color: var(--czp-accent);
 }
 
+/* Chrome 사이드 패널처럼 좁은 폭에서는 세로 사이드바를 상단 탭으로 바꾼다. */
+@media (max-width: 799px) {
+  .popup {
+    flex-direction: column;
+    width: 100%;
+    height: 100%;
+    border: 0;
+    border-radius: 0;
+  }
+
+  .settings-content {
+    gap: 16px;
+    padding: 18px 14px 96px;
+  }
+
+  .settings-content-header {
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  .settings-content-title {
+    font-size: 24px;
+  }
+
+  .settings-hero-desc {
+    font-size: 13px;
+  }
+
+  .settings-content-body {
+    width: 100%;
+  }
+
+  .settings-content-body .czp-url-btn {
+    flex: 1 1 auto;
+  }
+
+  .settings-content-body .czp-panel-open-btn {
+    display: none;
+  }
+
+  .popup .form-group {
+    flex-wrap: wrap;
+    gap: 10px;
+    padding: 12px 14px;
+  }
+
+  .popup .form-group > .menu,
+  .popup .form-group > label:not(.form-switch-label) {
+    flex: 1 1 12rem;
+  }
+
+  .popup .form-select {
+    width: 100%;
+    min-width: 0;
+  }
+
+  .popup #text-input-container {
+    width: 100%;
+  }
+
+  .menus > .form-group.depth-2 {
+    padding-left: 1.5rem;
+  }
+
+  .menus > .form-group.depth-3 {
+    padding-left: 2.25rem;
+  }
+
+  .menus > .form-group.depth-2::before {
+    left: 0.75rem;
+  }
+
+  .menus > .form-group.depth-3::before {
+    left: 1.25rem;
+  }
+
+  .popup .czp-cleanup-panel {
+    margin-right: 12px;
+    margin-left: 1.5rem;
+  }
+
+  .czp-reload-banner {
+    right: 14px;
+    bottom: 12px;
+    left: 14px;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .popup *,
   .popup *::before,

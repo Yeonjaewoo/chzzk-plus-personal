@@ -9,7 +9,7 @@
 - 저장소: `https://github.com/Yeonjaewoo/chzzk-plus-personal` (**private**)
 - `origin` = 내 저장소, `upstream` = `kyechan99/chzzk-plus` (MIT, 원작자 표기 유지)
 - 기준 버전: 업스트림 v2.0.8 (`fb3f219`)
-- 현재 버전: v2.5.1 (설정 UI 개편 + 모달 블러·제보 버튼 제거)
+- 현재 버전: v2.6.0 (Chrome 사이드 패널 + 설정 UI 개편)
 
 ## 2. 확정 요구사항
 
@@ -22,6 +22,7 @@
 | 필수       | 스크린샷                                | 구현 완료, 실사이트 검증 대기       |
 | 추가 1순위 | 시작 화질 고정                          | 구현 완료, 확장 설치 상태 확인 대기 |
 | 추가 1순위 | 마우스 휠 음량 조절                     | 구현 완료, Windows 실사용 확인      |
+| 추가 1순위 | Chrome 사이드 패널                      | 구현 완료, Windows 실사용 검증 대기 |
 | 추가 1순위 | 화면 정리 (사이드바·헤더 숨김)          | 구현 완료, Windows 실사용 검증 대기 |
 | 추가 1순위 | 공지사항 아이콘                         | 구현 완료, Windows 실사용 검증 대기 |
 | 추가 1순위 | 채팅 필터, 사이드바 폴더, 데스크톱 알림 | 예정                                |
@@ -51,6 +52,7 @@
 | (v2.4.1)  | 볼륨바 위에서만 휠 음량 조절 + 릴리스 노트 상세화 |
 | (v2.5.0)  | 설정 화면·설정 모달 UI 개편 (Toss 스타일)         |
 | (v2.5.1)  | 설정 모달 배경 블러 제거 + 제보하기 버튼 제거     |
+| (v2.6.0)  | Chrome 사이드 패널에서 설정 열기                  |
 
 ### 릴리스 zip 자동화 (`.github/workflows/build-release.yml`)
 
@@ -98,7 +100,7 @@
   - `%LOCALAPPDATA%\CheesePlusUpdater\backups`에 최근 5개 백업
   - `robocopy /MIR`로 교체 후 `manifest.json`/`build-info.json` 검증, 실패 시 자동 복원
   - 소스 저장소 루트(`.git`/`src`)는 실수 방지를 위해 거부
-- `tests/buildInfo.test.ts` 8개, `tests/releaseNotes.test.ts` 17개, `tests/followingList.test.ts` 9개, `tests/wheelVolume.test.ts` 21개, `tests/layoutCleanup.test.ts` 17개, `tests/settingModal.test.tsx` 4개 추가. 전체 테스트 125개.
+- `tests/buildInfo.test.ts` 8개, `tests/releaseNotes.test.ts` 17개, `tests/followingList.test.ts` 9개, `tests/wheelVolume.test.ts` 21개, `tests/layoutCleanup.test.ts` 17개, `tests/settingModal.test.tsx` 5개, `tests/sidePanel.test.ts` 3개 추가. 전체 테스트 129개.
 - **한계**: Mac에는 PowerShell이 없어 스크립트 자체를 실행 검증하지 못했다.
   Windows에서 2.0.9 → 2.1.0 첫 업데이트와 2.1.0 → 다음 빌드 자동 재로드를 확인해야 한다.
 
@@ -267,8 +269,25 @@
   모달이 2px 넘치지 않게 했다. 모달은 작은 뷰포트에서 줄어든다.
 - 이번 개편 범위는 **설정 화면과 설정 모달**까지다. 플레이어·채팅에 주입되는
   버튼/모달은 기존 UI를 유지한다.
-- 회귀 테스트 `tests/settingModal.test.tsx` 4개 (열기·dialog 의미·Escape·바깥 클릭·
-  닫기 버튼·리스너 정리). 전체 테스트 125개.
+- 회귀 테스트 `tests/settingModal.test.tsx` 5개 (열기·dialog 의미·Escape·바깥 클릭·
+  닫기 버튼·리스너 정리·사이드 패널 버튼). 전체 테스트 129개.
+
+### Chrome 사이드 패널 (v2.6.0)
+
+- 설정 팝업 상단에 **크롬 패널에서 열기** 버튼을 추가했다. 클릭하면 현재 창의
+  Chrome 사이드 패널에 같은 설정 화면(`index.html`)이 열린다.
+- `manifest.json`에 `sidePanel` 권한과 `side_panel.default_path: "index.html"`을
+  추가했다. 새 host permission은 없다.
+- `chrome.sidePanel.open()`은 사용자 클릭과 같은 동기 흐름에서 호출해야 하므로,
+  창 ID를 미리 읽어 두고 클릭 핸들러에서 바로 연다 (`src/utils/sidePanel.ts`).
+- 버튼은 `main.tsx`(팝업/사이드 패널)에서만 렌더링한다. 콘텐츠 스크립트의 주입
+  설정 모달에서는 `chrome.windows`를 쓸 수 없어 버튼이 나오지 않는다.
+- 800px 미만에서는 세로 사이드바를 가로 스크롤 탭으로 바꾸고, 설정 행의 셀렉트·
+  색상 선택이 다음 줄로 내려가도록 반응형 레이아웃을 추가했다. 팝업(800×560)은
+  기존 레이아웃을 유지한다.
+- 사이드 패널 폭에서는 패널 열기 버튼을 CSS로 숨긴다.
+- 회귀 테스트 `tests/sidePanel.test.ts` 3개 (manifest 권한·경로, 현재 창 ID,
+  사이드 패널 열기, 미지원 환경). 전체 테스트 129개.
 
 ## 4. 실측 조사 결과 (2026-10-26, macOS 크롬)
 
@@ -309,9 +328,10 @@
 5. **녹화·스크린샷·자동 통나무 실사이트 검증** — 아래 7-1, 7-2 절차.
 6. ~~마우스 휠 음량 조절·볼륨 툴팁 Windows 실사용 검증 (v2.4.1)~~ — Windows 확인 완료.
 7. **화면 정리·공지사항 아이콘 Windows 실사용 검증** — 아래 7-6 절차.
-8. **설정 UI 개편 Windows 실사용 확인 (v2.5.1)** — 800×560 팝업, 주입 설정 모달,
-   모든 섹션 스크롤·활성 표시, 새로고침 배너, 키보드 Escape/바깥 클릭 닫기를 확인한다.
-   v2.5.1에서 모달 뒤 블러가 사라지고 `제보하기` 버튼이 없는지도 확인한다.
+8. **설정 UI·Chrome 사이드 패널 Windows 실사용 확인 (v2.6.0)** — 800×560 팝업,
+   주입 설정 모달, 모든 섹션 스크롤·활성 표시, 새로고침 배너, 키보드 Escape/바깥 클릭
+   닫기를 확인한다. 팝업의 `크롬 패널에서 열기`로 사이드 패널이 열리고, 좁은 폭에서
+   상단 탭·설정 행이 깨지지 않는지 확인한다.
 9. 채팅 필터 → 사이드바 폴더 → 데스크톱 알림.
 
 ## 6. 주요 파일
@@ -342,6 +362,7 @@
 | `src/background.ts`                                      | 기본값 등록                                    |
 | `src/App.tsx`                                            | 설정 UI. `section-ads` = 광고·화질             |
 | `src/components/modal/settingModal/SettingModal.tsx`     | 주입 설정 모달 셸 (Escape·바깥 클릭 닫기)      |
+| `src/utils/sidePanel.ts`                                 | Chrome 사이드 패널 지원 확인·열기              |
 | `src/feature/powerCollect.ts`                            | 자동 통나무 (API + 버튼 + 리더)                |
 | `src/utils/powerDom.ts`                                  | 통나무 버튼 판별, 재생 상태 확인               |
 | `src/feature/recordCapture.ts`                           | 녹화·스크린샷 버튼 마운트                      |
@@ -359,7 +380,8 @@
 | `tests/followingList.test.ts`                            | 팔로잉 목록 정리 회귀 테스트 9개               |
 | `tests/wheelVolume.test.ts`                              | 휠 음량 조절·볼륨 툴팁 회귀 테스트 21개        |
 | `tests/layoutCleanup.test.ts`                            | 화면 정리·공지 파싱 회귀 테스트 17개           |
-| `tests/settingModal.test.tsx`                            | 설정 모달 열기·닫기·리스너 정리 테스트 4개     |
+| `tests/settingModal.test.tsx`                            | 설정 모달·사이드 패널 버튼 테스트 5개          |
+| `tests/sidePanel.test.ts`                                | 사이드 패널 manifest·API 테스트 3개            |
 | `tests/setup.ts`                                         | Node 26 + Vitest jsdom localStorage 스텁       |
 | `.github/workflows/build-release.yml`                    | main 푸시 시 테스트·빌드 후 latest 릴리스 zip  |
 
@@ -367,7 +389,7 @@
 
 ```sh
 npx --yes yarn@1.22.22 install --frozen-lockfile
-npx --yes yarn@1.22.22 test     # 125/125 통과
+npx --yes yarn@1.22.22 test     # 129/129 통과
 npx --yes yarn@1.22.22 build    # 성공, dist/build-info.json 생성
 npx --yes yarn@1.22.22 lint     # 통과 (--max-warnings 0)
 ```

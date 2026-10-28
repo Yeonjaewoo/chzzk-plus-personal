@@ -194,3 +194,63 @@
   color: var(--czp-text-tertiary);
   font-variant-numeric: tabular-nums;
 }
+
+/* Chrome 사이드 패널: 세로 사이드바를 가로 스크롤 탭으로 전환한다. */
+@media (max-width: 799px) {
+  .settings-nav {
+    flex-direction: row;
+    align-items: center;
+    width: 100%;
+    height: auto;
+    padding: 8px 10px;
+    overflow-x: auto;
+    overflow-y: hidden;
+    border-right: 0;
+    border-bottom: 1px solid var(--czp-border);
+    scrollbar-width: none;
+  }
+
+  .settings-nav::-webkit-scrollbar {
+    display: none;
+  }
+
+  .settings-nav-brand,
+  .settings-nav-label,
+  .settings-nav-footer {
+    display: none;
+  }
+
+  .settings-nav-list {
+    flex-direction: row;
+    gap: 4px;
+    width: max-content;
+  }
+
+  .settings-nav-item {
+    width: auto;
+    padding: 8px 10px;
+    border-radius: 9px;
+    font-size: 12.5px;
+    white-space: nowrap;
+  }
+
+  .settings-nav-item::before {
+    top: auto;
+    bottom: 0;
+    left: 50%;
+    width: 0;
+    height: 3px;
+    transform: translateX(-50%);
+    transition: width 0.16s var(--czp-ease);
+  }
+
+  .settings-nav-item.active::before {
+    width: 16px;
+    height: 3px;
+  }
+
+  .settings-nav-icon {
+    width: 15px;
+    height: 15px;
+  }
+}

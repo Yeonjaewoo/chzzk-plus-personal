@@ -2,6 +2,7 @@ import { act } from 'react-dom/test-utils';
 import { createRoot, Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import App from '../src/App';
 import SettingModal from '../src/components/modal/settingModal/SettingModal';
 import { SETTING_MODAL } from '../src/constants/storage';
 
@@ -10,6 +11,8 @@ type StorageListener = (changes: Record<string, { oldValue?: unknown; newValue?:
 let root: Root | null;
 let store: Map<string, unknown>;
 let listeners: Set<StorageListener>;
+const sidePanelOpen = vi.fn();
+const getCurrentWindow = vi.fn();
 
 function emitChange(key: string, newValue: unknown) {
   const changes = { [key]: { oldValue: store.get(key), newValue } };
@@ -31,6 +34,10 @@ beforeEach(async () => {
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
   store = new Map();
   listeners = new Set();
+  sidePanelOpen.mockReset();
+  sidePanelOpen.mockResolvedValue(undefined);
+  getCurrentWindow.mockReset();
+  getCurrentWindow.mockImplementation((callback: (window: { id: number }) => void) => callback({ id: 7 }));
 
   const local = {
     get(keys: string | string[] | Record<string, unknown> | null, callback: (items: Record<string, unknown>) => void) {
@@ -94,6 +101,12 @@ beforeEach(async () => {
         return `/${path}`;
       },
     },
+    windows: {
+      getCurrent: getCurrentWindow,
+    },
+    sidePanel: {
+      open: sidePanelOpen,
+    },
   });
 
   class MockIntersectionObserver {
@@ -135,6 +148,7 @@ describe('injected setting modal', () => {
     expect(dialog?.getAttribute('aria-modal')).toBe('true');
     expect(document.getElementById('czp-setting-modal-title')?.textContent).toBe('치즈 플러스');
     expect(document.querySelector('a[href="https://github.com/kyechan99/chzzk-plus/issues"]')).toBeNull();
+    expect(document.querySelector('.czp-panel-open-btn')).toBeNull();
   });
 
   it('closes on Escape and removes the keydown listener', async () => {
@@ -179,5 +193,23 @@ describe('injected setting modal', () => {
     });
     root = null;
     expect(listeners.size).toBe(0);
+  });
+
+  it('opens the Chrome side panel from the popup header', async () => {
+    await act(async () => {
+      root!.render(<App showSidePanelButton />);
+    });
+
+    const button = Array.from(document.querySelectorAll('button')).find(
+      element => element.textContent === '크롬 패널에서 열기',
+    );
+    expect(button).toBeTruthy();
+
+    await act(async () => {
+      button!.click();
+    });
+
+    expect(getCurrentWindow).toHaveBeenCalled();
+    expect(sidePanelOpen).toHaveBeenCalledWith({ windowId: 7 });
   });
 });

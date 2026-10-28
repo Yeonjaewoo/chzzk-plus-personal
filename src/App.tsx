@@ -78,6 +78,7 @@ import {
 } from './constants/storage';
 import { UPDATE_CHECK_MESSAGE, type UpdateStatus } from './constants/update';
 import { BUILD_INFO } from './utils/buildInfo';
+import { canOpenSidePanel, getCurrentWindowId, openSettingsSidePanel } from './utils/sidePanel';
 
 const NAV_ITEMS: SettingsNavItem[] = [
   { id: 'section-sidebar', label: '사이드바' },
@@ -119,9 +120,27 @@ const NEEDS_RELOAD_KEYS: string[] = [
 const APP_VERSION = BUILD_INFO.version;
 const SHORT_COMMIT = BUILD_INFO.commit.slice(0, 7);
 
-function App() {
+interface AppProps {
+  showSidePanelButton?: boolean;
+}
+
+function App({ showSidePanelButton = false }: AppProps) {
   const scrollContainerRef = useRef<HTMLDivElement>(null);
   const [updateStatus, setUpdateStatus] = useState<UpdateStatus | null>(null);
+  const [sidePanelWindowId, setSidePanelWindowId] = useState<number>();
+
+  useEffect(() => {
+    if (!showSidePanelButton || !canOpenSidePanel()) return;
+
+    let alive = true;
+    getCurrentWindowId().then(windowId => {
+      if (alive && windowId !== undefined) setSidePanelWindowId(windowId);
+    });
+
+    return () => {
+      alive = false;
+    };
+  }, [showSidePanelButton]);
 
   useEffect(() => {
     let alive = true;
@@ -144,6 +163,15 @@ function App() {
   const resetLayoutCustom = () => {
     // 저장값 삭제 → 우리 CSS 미주입 → 사이트 기본값 그대로 복원
     chrome.storage.local.remove([LAYOUT_SIDEBAR_WIDTH, LAYOUT_CHAT_WIDTH]);
+  };
+
+  const handleOpenSidePanel = () => {
+    if (sidePanelWindowId === undefined) return;
+
+    // sidePanel.open() 은 클릭과 같은 동기 흐름에서 호출해야 한다.
+    openSettingsSidePanel(sidePanelWindowId).catch(() => {
+      // 패널을 열 수 없는 환경에서는 팝업을 그대로 둔다.
+    });
   };
 
   return (
@@ -173,6 +201,11 @@ function App() {
 
           <div className="settings-content-body">
             <URLButton href="https://chzzk.naver.com/">치지직 열기</URLButton>
+            {showSidePanelButton && sidePanelWindowId !== undefined ? (
+              <button type="button" className="czp-url-btn secondary czp-panel-open-btn" onClick={handleOpenSidePanel}>
+                크롬 패널에서 열기
+              </button>
+            ) : null}
           </div>
         </header>
 
