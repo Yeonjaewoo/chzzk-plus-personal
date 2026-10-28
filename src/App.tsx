@@ -173,9 +173,6 @@ function App() {
 
           <div className="settings-content-body">
             <URLButton href="https://chzzk.naver.com/">치지직 열기</URLButton>
-            <URLButton variant="secondary" href="https://github.com/kyechan99/chzzk-plus/issues">
-              제보하기
-            </URLButton>
           </div>
         </header>
 

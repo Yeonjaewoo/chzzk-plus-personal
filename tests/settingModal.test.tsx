@@ -134,6 +134,7 @@ describe('injected setting modal', () => {
     expect(dialog?.getAttribute('role')).toBe('dialog');
     expect(dialog?.getAttribute('aria-modal')).toBe('true');
     expect(document.getElementById('czp-setting-modal-title')?.textContent).toBe('치즈 플러스');
+    expect(document.querySelector('a[href="https://github.com/kyechan99/chzzk-plus/issues"]')).toBeNull();
   });
 
   it('closes on Escape and removes the keydown listener', async () => {
