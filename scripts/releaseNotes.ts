@@ -7,6 +7,8 @@ export type CommitEntry = {
   subject: string;
   author: string;
   date: string;
+  /** 커밋 본문. 릴리스 노트에서는 사용자에게 보이는 상세 설명으로 렌더링한다. */
+  body?: string;
 };
 
 export type CommitGroup = 'feat' | 'fix' | 'perf' | 'docs' | 'etc';
@@ -93,16 +95,43 @@ export function classifyCommit(subject: string): { group: CommitGroup; text: str
   return { group, text: `${scopeText}${description}${breakingText}` };
 }
 
-/** `git log --pretty=format:%H%x1f%s%x1f%an%x1f%ad` 출력을 파싱한다. */
+const FIELD_SEPARATOR = '\x1f';
+const RECORD_SEPARATOR = '\x1e';
+const LOG_FORMAT = `%H${FIELD_SEPARATOR}%s${FIELD_SEPARATOR}%an${FIELD_SEPARATOR}%ad${FIELD_SEPARATOR}%b${RECORD_SEPARATOR}`;
+
+const parseRecord = (record: string): CommitEntry | null => {
+  const fields = record.trim().split(FIELD_SEPARATOR);
+  const [hash, subject, author, date, ...bodyParts] = fields;
+  if (!hash?.trim() || !subject?.trim()) return null;
+
+  const body = bodyParts.join(FIELD_SEPARATOR).trim();
+  return {
+    hash: hash.trim(),
+    subject: subject.trim(),
+    author: (author ?? '').trim(),
+    date: (date ?? '').trim(),
+    ...(body ? { body } : {}),
+  };
+};
+
+/**
+ * `git log --pretty=format:...%b` 출력을 파싱한다.
+ * 본문은 여러 줄일 수 있으므로 레코드 구분자(\x1e)를 사용하고, 예전 형식
+ * (`%H%x1f%s%x1f%an%x1f%ad` 한 줄)도 계속 읽을 수 있게 처리한다.
+ */
 export function parseGitLog(output: string): CommitEntry[] {
+  if (output.includes(RECORD_SEPARATOR)) {
+    return output
+      .split(RECORD_SEPARATOR)
+      .map(parseRecord)
+      .filter((entry): entry is CommitEntry => entry !== null);
+  }
+
   return output
     .split('\n')
     .filter(Boolean)
-    .map(line => {
-      const [hash, subject, author, date] = line.split('\x1f');
-      return { hash, subject, author, date };
-    })
-    .filter(entry => Boolean(entry.hash && entry.subject));
+    .map(parseRecord)
+    .filter((entry): entry is CommitEntry => entry !== null);
 }
 
 /**
@@ -111,11 +140,43 @@ export function parseGitLog(output: string): CommitEntry[] {
  */
 export function readCommits(from: string, to = 'HEAD'): CommitEntry[] {
   const args = from
-    ? ['log', `${from}..${to}`, '--no-merges', '--pretty=format:%H%x1f%s%x1f%an%x1f%ad', '--date=short']
-    : ['log', to, '--max-count=50', '--no-merges', '--pretty=format:%H%x1f%s%x1f%an%x1f%ad', '--date=short'];
+    ? ['log', `${from}..${to}`, '--no-merges', `--pretty=format:${LOG_FORMAT}`, '--date=short']
+    : ['log', to, '--max-count=50', '--no-merges', `--pretty=format:${LOG_FORMAT}`, '--date=short'];
 
   const output = execFileSync('git', args, { encoding: 'utf8' });
   return parseGitLog(output);
+}
+
+const DETAIL_TRAILER = /^(?:co-authored-by|signed-off-by|reviewed-by|refs|see also):/iu;
+const DETAIL_BULLET = /^\s*(?:[-*+]|\d+[.)])\s+(.*)$/u;
+
+/**
+ * 커밋 본문의 bullet 목록을 릴리스 노트용 상세 설명으로 바꾼다.
+ * 줄바꿈으로 이어진 설명은 직전 bullet 에 합치고, Co-authored-by 같은
+ * Git trailer 는 릴리스 노트에서 제외한다.
+ */
+export function extractCommitDetails(body?: string): string[] {
+  if (!body) return [];
+
+  const details: string[] = [];
+  for (const rawLine of body.split(/\r?\n/u)) {
+    const line = rawLine.trim();
+    if (!line || DETAIL_TRAILER.test(line)) continue;
+
+    const bullet = DETAIL_BULLET.exec(line);
+    if (bullet) {
+      details.push(bullet[1].trim());
+      continue;
+    }
+
+    if (details.length > 0) {
+      details[details.length - 1] = `${details[details.length - 1]} ${line}`;
+    } else {
+      details.push(line);
+    }
+  }
+
+  return details;
 }
 
 const renderGroups = (commits: CommitEntry[], repo: string, level: 3 | 4): string[] => {
@@ -125,6 +186,11 @@ const renderGroups = (commits: CommitEntry[], repo: string, level: 3 | 4): strin
     const { group, text } = classifyCommit(commit.subject);
     const list = groups.get(group) ?? [];
     list.push(`- ${text} ([${shortSha(commit.hash)}](${commitUrl(repo, commit.hash)}))`);
+
+    for (const detail of extractCommitDetails(commit.body)) {
+      list.push(`  - ${detail}`);
+    }
+
     groups.set(group, list);
   }
 

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import {
   classifyCommit,
+  extractCommitDetails,
   parseGitLog,
   renderLatestNotes,
   renderVersionNotes,
@@ -9,11 +10,12 @@ import {
   type ReleaseNotesInput,
 } from '../scripts/releaseNotes';
 
-const commit = (hash: string, subject: string): CommitEntry => ({
+const commit = (hash: string, subject: string, body?: string): CommitEntry => ({
   hash,
   subject,
   author: 'Yeonjaewoo',
   date: '2026-10-27',
+  ...(body ? { body } : {}),
 });
 
 const baseInput = (overrides: Partial<ReleaseNotesInput> = {}): ReleaseNotesInput => ({
@@ -80,6 +82,35 @@ describe('parseGitLog', () => {
   it('ignores empty lines', () => {
     expect(parseGitLog('\n\n')).toEqual([]);
   });
+
+  it('parses multiline commit bodies separated by record markers', () => {
+    const output =
+      'abc123\x1ffeat: 기능 추가\x1f홍길동\x1f2026-10-27\x1f- 첫 번째 설명\n- 두 번째 설명\x1e' +
+      'def456\x1ffix: 버그 수정\x1f김철수\x1f2026-10-26\x1f\x1e';
+
+    expect(parseGitLog(output)).toEqual([
+      {
+        hash: 'abc123',
+        subject: 'feat: 기능 추가',
+        author: '홍길동',
+        date: '2026-10-27',
+        body: '- 첫 번째 설명\n- 두 번째 설명',
+      },
+      { hash: 'def456', subject: 'fix: 버그 수정', author: '김철수', date: '2026-10-26' },
+    ]);
+  });
+});
+
+describe('extractCommitDetails', () => {
+  it('turns bullet lines into details and joins wrapped lines', () => {
+    expect(
+      extractCommitDetails('- 첫 번째 설명\n  이어지는 설명\n- 두 번째 설명\n\nCo-authored-by: Someone <a@b.c>'),
+    ).toEqual(['첫 번째 설명 이어지는 설명', '두 번째 설명']);
+  });
+
+  it('keeps a plain paragraph when there are no bullets', () => {
+    expect(extractCommitDetails('사용자에게 보이는 변경 설명입니다.')).toEqual(['사용자에게 보이는 변경 설명입니다.']);
+  });
 });
 
 describe('renderVersionNotes', () => {
@@ -109,6 +140,24 @@ describe('renderVersionNotes', () => {
   it('shows an empty message when there are no commits', () => {
     const notes = renderVersionNotes(baseInput({ versionCommits: [] }));
     expect(notes).toContain('기록된 변경 사항이 없습니다.');
+  });
+
+  it('renders commit body bullets as detailed explanations under each change', () => {
+    const notes = renderVersionNotes(
+      baseInput({
+        versionCommits: [
+          commit(
+            '8888888hhhh',
+            'fix(player): 볼륨 조절 범위 수정',
+            '- 플레이어 어디에서나 반응하던 문제를 수정했습니다.\n- 이제 왼쪽 아래 볼륨바 위에서만 5%씩 조절됩니다.',
+          ),
+        ],
+      }),
+    );
+
+    expect(notes).toContain('- **player**: 볼륨 조절 범위 수정');
+    expect(notes).toContain('  - 플레이어 어디에서나 반응하던 문제를 수정했습니다.');
+    expect(notes).toContain('  - 이제 왼쪽 아래 볼륨바 위에서만 5%씩 조절됩니다.');
   });
 });
 

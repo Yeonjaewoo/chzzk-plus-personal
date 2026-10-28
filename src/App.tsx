@@ -301,7 +301,7 @@ function App() {
             <Checkbox id={WHEEL_VOLUME_ENABLE}>
               <div className="menu">
                 <p className="menu-title">마우스 휠 음량 조절</p>
-                <p className="menu-desc">플레이어 위에서 휠을 굴려 음량을 5%씩 조절합니다</p>
+                <p className="menu-desc">플레이어 왼쪽 아래 볼륨바 위에서 휠을 굴려 음량을 5%씩 조절합니다</p>
                 <p className="menu-desc">Ctrl/Alt/Shift+휠은 기본 동작을 유지합니다</p>
               </div>
             </Checkbox>

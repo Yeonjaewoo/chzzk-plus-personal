@@ -1,7 +1,8 @@
 /**
  * 마우스 휠 음량 조절.
  *
- * 플레이어 영역 위에서 휠을 굴리면 방송 음량을 5%씩 올리고 내린다.
+ * 플레이어 왼쪽 아래 볼륨 컨트롤(버튼·슬라이더) 위에서 휠을 굴리면 방송 음량을 5%씩 올리고 내린다.
+ * - 볼륨바 밖에서 굴린 휠은 페이지 스크롤 등 원래 동작을 유지한다.
  * - delta 를 누적해 100px 당 5% 로 계산하므로 일반 휠(노치)과 트랙패드 모두 자연스럽게 동작한다.
  * - Ctrl/Meta/Alt/Shift+휠은 브라우저·페이지 기본 동작을 건드리지 않는다.
  * - 플레이어 컨테이너에만 non-passive 리스너를 붙여 문서 전체 스크롤 성능에 영향을 주지 않는다.
@@ -40,6 +41,13 @@ const VOLUME_CONTROL_SELECTORS = [
   '.pzp-pc-volume-control',
   '[class*="pzp"][class*="volume-control"]',
 ];
+const VOLUME_HOVER_SELECTOR = [
+  ...VOLUME_CONTROL_SELECTORS,
+  ...VOLUME_SLIDER_SELECTORS,
+  ...VOLUME_BUTTON_SELECTORS,
+  '[aria-label*="볼륨"]',
+  '[aria-label*="음량"]',
+].join(',');
 const NATIVE_TOOLTIP_STYLE_PROPS = [
   'font-family',
   'font-size',
@@ -67,6 +75,11 @@ let tooltipHideTimer: number | undefined;
 // 하나의 휠 제스처 동안 쌓인 delta. 방향이 바뀌면 버린다.
 let accumulated = 0;
 let lastDirection = 0;
+
+const resetAccumulation = (): void => {
+  accumulated = 0;
+  lastDirection = 0;
+};
 
 const isAdVideo = (video: HTMLVideoElement): boolean => Boolean(video.closest(AD_VIDEO_CONTAINER));
 
@@ -276,9 +289,30 @@ const normalizeDelta = (event: WheelEvent): number => {
   return event.deltaY;
 };
 
+/**
+ * 휠 이벤트가 플레이어의 볼륨 컨트롤 안에서 발생했는지 확인한다.
+ * composedPath 를 사용해 슬라이더 thumb/svg 아이콘 같은 자식 요소와
+ * shadow DOM 내부에서 발생한 이벤트도 같은 볼륨 영역으로 인식한다.
+ */
+const isVolumeControlEvent = (event: WheelEvent, container: HTMLElement): boolean => {
+  for (const target of event.composedPath()) {
+    if (target === container) return false;
+    if (!(target instanceof Element)) continue;
+    if (target.matches(VOLUME_HOVER_SELECTOR)) return true;
+  }
+  return false;
+};
+
 const handleWheel = (event: WheelEvent, container: HTMLElement): void => {
   if (!enabled) return;
-  if (event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return;
+  if (event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) {
+    resetAccumulation();
+    return;
+  }
+  if (!isVolumeControlEvent(event, container)) {
+    resetAccumulation();
+    return;
+  }
 
   const delta = normalizeDelta(event);
   if (!delta) return;
@@ -286,7 +320,7 @@ const handleWheel = (event: WheelEvent, container: HTMLElement): void => {
   const video = findVolumeVideo(container);
   if (!video) return;
 
-  // 플레이어 위 휠은 페이지 스크롤 대신 음량 조절로 쓴다.
+  // 볼륨바 위 휠은 페이지 스크롤 대신 음량 조절로 쓴다.
   event.preventDefault();
 
   const direction = Math.sign(delta);
@@ -318,8 +352,7 @@ const wheelListener = (event: WheelEvent): void => {
 const detach = (): void => {
   attachedContainer?.removeEventListener('wheel', wheelListener);
   attachedContainer = null;
-  accumulated = 0;
-  lastDirection = 0;
+  resetAccumulation();
   removeTooltip();
 };
 
