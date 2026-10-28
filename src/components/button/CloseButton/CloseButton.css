@@ -1,23 +1,33 @@
 .czp-close-button {
   display: flex;
-  justify-content: center;
   align-items: center;
-  cursor: pointer;
-  color: #9da5b6;
-  outline: none;
-  background: 0 0;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  flex: none;
+  padding: 0;
+  color: var(--czp-text-tertiary);
+  background: transparent;
   border: 0;
-  border-radius: 5px;
-  box-sizing: border-box;
-  padding: 4px;
-  width: 24px;
-  height: 24px;
+  border-radius: 8px;
+  outline: none;
+  cursor: pointer;
+  transition:
+    background-color 0.16s var(--czp-ease),
+    color 0.16s var(--czp-ease);
 }
+
 .czp-close-button svg {
   width: 13px;
   height: 13px;
   flex-shrink: 0;
 }
+
 .czp-close-button:hover {
-  background-color: hsla(0, 0%, 100%, 0.1);
+  color: var(--czp-text);
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.czp-close-button:focus-visible {
+  box-shadow: 0 0 0 3px rgba(0, 255, 163, 0.18);
 }

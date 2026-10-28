@@ -5,17 +5,15 @@ import { VIDEO_PIP_BTN } from '../../../constants/class';
 import { isTypingTarget } from '../../../utils/dom';
 
 export default function PipButton() {
-  const getVideo = () => document.getElementsByTagName('video')[0];
-
-  const operatePIP = () => {
-    const video = getVideo();
-    if (!video) return;
-
-    const $pip_btn = document.querySelector(VIDEO_PIP_BTN) as HTMLButtonElement;
-    $pip_btn?.click();
-  };
-
   React.useEffect(() => {
+    const operatePIP = () => {
+      const video = document.getElementsByTagName('video')[0];
+      if (!video) return;
+
+      const $pip_btn = document.querySelector(VIDEO_PIP_BTN) as HTMLButtonElement;
+      $pip_btn?.click();
+    };
+
     const captureEvent = (event: KeyboardEvent) => {
       const { target } = event;
       if (target instanceof HTMLElement)

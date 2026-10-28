@@ -1,41 +1,67 @@
-.form-switch-label {
+.popup .form-switch-label {
   position: relative;
   display: inline-block;
-  border-radius: 1rem;
-  width: 3rem;
-  height: 1.5rem;
+  width: 46px;
+  height: 28px;
+  flex: none;
+  overflow: hidden;
+  background: #3a3d42;
+  border-radius: 999px;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.04);
   cursor: pointer;
-  background: #dcdcdc;
   text-indent: -9999px;
-}
-.form-switch-label:after {
-  content: '';
-  position: absolute;
-  top: 0.125rem;
-  left: 0.125rem;
-  width: 1.25rem;
-  height: 1.25rem;
-  background: #fff;
-  border-radius: 1rem;
-}
-.form-switch-label:active:after {
-  width: 1.4rem;
-}
-.form-switch-input {
-  display: none;
-}
-.form-switch-input:checked + .form-switch-label {
-  background: #00ffa3e6;
-}
-.form-switch-input:checked + .form-switch-label:after {
-  left: calc(100% - 0.125rem);
-  transform: translateX(-100%);
+  transition:
+    background-color 0.18s var(--czp-ease),
+    box-shadow 0.18s var(--czp-ease);
 }
 
-/* 비활성화 상태 */
-.form-group.is-disabled {
+.popup .form-switch-label::after {
+  content: '';
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 22px;
+  height: 22px;
+  background: #ffffff;
+  border-radius: 50%;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.28);
+  transition: transform 0.18s var(--czp-ease);
+}
+
+.popup .form-switch-label:hover {
+  background: #45484e;
+}
+
+.popup .form-switch-input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.popup .form-switch-input:checked + .form-switch-label {
+  background: var(--czp-accent);
+}
+
+.popup .form-switch-input:checked + .form-switch-label:hover {
+  background: var(--czp-accent-strong);
+}
+
+.popup .form-switch-input:checked + .form-switch-label::after {
+  transform: translateX(18px);
+}
+
+.popup .form-switch-input:focus-visible + .form-switch-label {
+  box-shadow:
+    0 0 0 3px rgba(0, 255, 163, 0.18),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.04);
+}
+
+.popup .form-group.is-disabled {
   opacity: 0.45;
 }
-.form-group.is-disabled .form-switch-label {
+
+.popup .form-group.is-disabled .form-switch-label {
   cursor: not-allowed;
 }

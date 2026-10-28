@@ -1,31 +1,46 @@
-.czp-collapsible {
+.popup .czp-collapsible {
   display: flex;
   flex-direction: column;
   gap: 8px;
 }
 
-.czp-collapsible-toggle {
+.popup .czp-collapsible-toggle {
   display: flex;
   align-items: center;
   justify-content: space-between;
   width: 100%;
-  background: transparent;
-  border: 1px solid var(--color-bg-05, #4d4d4d);
-  border-radius: 6px;
-  padding: 8px 12px;
-  font-size: 13px;
+  padding: 10px 12px;
+  color: var(--czp-text-secondary);
+  background: var(--czp-surface-raised);
+  border: 1px solid var(--czp-border);
+  border-radius: 12px;
   cursor: pointer;
-  color: var(--Content-Neutral-Primary, white);
-}
-.czp-collapsible-toggle:hover {
-  background: rgba(0, 0, 0, 0.04);
+  font-size: 13px;
+  font-weight: 600;
+  text-align: left;
+  transition:
+    background-color 0.16s var(--czp-ease),
+    border-color 0.16s var(--czp-ease),
+    color 0.16s var(--czp-ease);
 }
 
-.czp-collapsible-caret {
-  opacity: 0.7;
-  transition: transform 0.15s ease;
-  flex-shrink: 0;
+.popup .czp-collapsible-toggle:hover {
+  color: var(--czp-text);
+  background: var(--czp-surface-hover);
+  border-color: var(--czp-border-strong);
 }
-.czp-collapsible-caret.is-open {
+
+.popup .czp-collapsible-toggle:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 3px rgba(0, 255, 163, 0.18);
+}
+
+.popup .czp-collapsible-caret {
+  flex-shrink: 0;
+  opacity: 0.7;
+  transition: transform 0.18s var(--czp-ease);
+}
+
+.popup .czp-collapsible-caret.is-open {
   transform: rotate(180deg);
 }

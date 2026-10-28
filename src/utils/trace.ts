@@ -1,4 +1,3 @@
-/* eslint-disable @typescript-eslint/no-explicit-any */
 import { WEBPLAYER_VIDEO } from '../constants/class';
 import { getChannelIDByUrl, getChannelOpenLive } from './channel';
 import { isLivePage } from './page';

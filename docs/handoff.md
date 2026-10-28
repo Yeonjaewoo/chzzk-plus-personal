@@ -9,7 +9,7 @@
 - 저장소: `https://github.com/Yeonjaewoo/chzzk-plus-personal` (**private**)
 - `origin` = 내 저장소, `upstream` = `kyechan99/chzzk-plus` (MIT, 원작자 표기 유지)
 - 기준 버전: 업스트림 v2.0.8 (`fb3f219`)
-- 현재 버전: v2.4.1 (볼륨바 위에서만 휠 음량 조절 + 릴리스 노트 상세화)
+- 현재 버전: v2.5.0 (설정 화면·설정 모달 UI 개편)
 
 ## 2. 확정 요구사항
 
@@ -21,7 +21,7 @@
 | 필수       | 녹화                                    | 구현 완료, 실사이트 검증 대기       |
 | 필수       | 스크린샷                                | 구현 완료, 실사이트 검증 대기       |
 | 추가 1순위 | 시작 화질 고정                          | 구현 완료, 확장 설치 상태 확인 대기 |
-| 추가 1순위 | 마우스 휠 음량 조절                     | 구현 완료, v2.4.1 Windows 검증 대기 |
+| 추가 1순위 | 마우스 휠 음량 조절                     | 구현 완료, Windows 실사용 확인      |
 | 추가 1순위 | 화면 정리 (사이드바·헤더 숨김)          | 구현 완료, Windows 실사용 검증 대기 |
 | 추가 1순위 | 공지사항 아이콘                         | 구현 완료, Windows 실사용 검증 대기 |
 | 추가 1순위 | 채팅 필터, 사이드바 폴더, 데스크톱 알림 | 예정                                |
@@ -49,6 +49,7 @@
 | (v2.3.1)  | 치지직 기본 스타일 볼륨 퍼센트 툴팁               |
 | (v2.4.0)  | 화면 정리 + 공지사항 아이콘                       |
 | (v2.4.1)  | 볼륨바 위에서만 휠 음량 조절 + 릴리스 노트 상세화 |
+| (v2.5.0)  | 설정 화면·설정 모달 UI 개편 (Toss 스타일)         |
 
 ### 릴리스 zip 자동화 (`.github/workflows/build-release.yml`)
 
@@ -96,7 +97,7 @@
   - `%LOCALAPPDATA%\CheesePlusUpdater\backups`에 최근 5개 백업
   - `robocopy /MIR`로 교체 후 `manifest.json`/`build-info.json` 검증, 실패 시 자동 복원
   - 소스 저장소 루트(`.git`/`src`)는 실수 방지를 위해 거부
-- `tests/buildInfo.test.ts` 8개, `tests/releaseNotes.test.ts` 17개, `tests/followingList.test.ts` 9개, `tests/wheelVolume.test.ts` 21개, `tests/layoutCleanup.test.ts` 17개 추가. 전체 테스트 121개.
+- `tests/buildInfo.test.ts` 8개, `tests/releaseNotes.test.ts` 17개, `tests/followingList.test.ts` 9개, `tests/wheelVolume.test.ts` 21개, `tests/layoutCleanup.test.ts` 17개, `tests/settingModal.test.tsx` 4개 추가. 전체 테스트 125개.
 - **한계**: Mac에는 PowerShell이 없어 스크립트 자체를 실행 검증하지 못했다.
   Windows에서 2.0.9 → 2.1.0 첫 업데이트와 2.1.0 → 다음 빌드 자동 재로드를 확인해야 한다.
 
@@ -245,6 +246,27 @@
   사이드바/헤더가 다시 그려져도 중복 아이콘·리스너 없이 재사용한다.
 - 회귀 테스트 `tests/layoutCleanup.test.ts` 17개.
 
+### 설정 UI 개편 (`src/App.tsx`, `src/App.css`)
+
+- Toss 디자인 시스템의 컴포넌트 패턴(카드형 설정 행, 굵은 제목·보조 설명, 큰 라운드,
+  명확한 활성 상태)을 참고하되, TDS 패키지는 추가하지 않았다. 치지직의 어두운 배경과
+  초록 포인트 색은 유지한다.
+- `.popup`과 `.czp-setting-modal` 범위에 `--czp-*` 토큰을 정의한다.
+  배경 `#141517`/`#1b1c1f`/`#232529`, 포인트 `#00ffa3`.
+- 설정 화면은 사이드바 내비게이션 + 히어로 헤더 + 섹션 카드 구조다. 구분선 대신
+  카드 간격으로 섹션을 나누고, 안내·고지는 접을 수 있는 `details`로 바꿨다.
+- 사이드바는 스크롤 위치를 기준으로 현재 섹션을 강조한다. 컨테이너 상단에 가장 가까운
+  섹션을 고르고, 맨 아래에서는 마지막 섹션을 활성화한다. 모달 안에서는 중복 브랜드를
+  숨기고 헤더가 브랜드 역할을 한다.
+- 주입 설정 모달은 배경 레이어 + `role="dialog"`/`aria-modal` + 닫기 버튼을 갖춘다.
+  Escape·바깥 mousedown으로 닫히고, storage 리스너는 unmount 시 정리한다.
+- `.popup`/`.czp-setting-modal`에 `box-sizing: border-box`를 적용해 800×560 팝업과
+  모달이 2px 넘치지 않게 했다. 모달은 작은 뷰포트에서 줄어든다.
+- 이번 개편 범위는 **설정 화면과 설정 모달**까지다. 플레이어·채팅에 주입되는
+  버튼/모달은 기존 UI를 유지한다.
+- 회귀 테스트 `tests/settingModal.test.tsx` 4개 (열기·dialog 의미·Escape·바깥 클릭·
+  닫기 버튼·리스너 정리). 전체 테스트 125개.
+
 ## 4. 실측 조사 결과 (2026-10-26, macOS 크롬)
 
 - 현재 치지직 플레이어는 **React + MSE(HLS)**. 페이지 전체에 `__vue__` 없음.
@@ -282,10 +304,11 @@
 4. **화질 고정 확장 설치 상태 확인** — 설정 ON + 720p → 새로고침 → `videoHeight` 확인.
    시작 화질만 고정하므로, 재생 중 자동 재적용이 필요하면 별도 작업으로 추가한다.
 5. **녹화·스크린샷·자동 통나무 실사이트 검증** — 아래 7-1, 7-2 절차.
-6. **마우스 휠 음량 조절·볼륨 툴팁 Windows 실사용 검증 (v2.4.1)** — 아래 7-5 절차.
-   플레이어 위 아무 곳이 아니라 왼쪽 아래 볼륨바 위에서만 동작하는지 반드시 확인한다.
+6. ~~마우스 휠 음량 조절·볼륨 툴팁 Windows 실사용 검증 (v2.4.1)~~ — Windows 확인 완료.
 7. **화면 정리·공지사항 아이콘 Windows 실사용 검증** — 아래 7-6 절차.
-8. 채팅 필터 → 사이드바 폴더 → 데스크톱 알림.
+8. **설정 UI 개편 Windows 실사용 확인 (v2.5.0)** — 800×560 팝업, 주입 설정 모달,
+   모든 섹션 스크롤·활성 표시, 새로고침 배너, 키보드 Escape/바깥 클릭 닫기를 확인한다.
+9. 채팅 필터 → 사이드바 폴더 → 데스크톱 알림.
 
 ## 6. 주요 파일
 
@@ -314,6 +337,7 @@
 | `src/constants/storage.ts`                               | 설정 키 (`AD_SKIP_ENABLE` 등)                  |
 | `src/background.ts`                                      | 기본값 등록                                    |
 | `src/App.tsx`                                            | 설정 UI. `section-ads` = 광고·화질             |
+| `src/components/modal/settingModal/SettingModal.tsx`     | 주입 설정 모달 셸 (Escape·바깥 클릭 닫기)      |
 | `src/feature/powerCollect.ts`                            | 자동 통나무 (API + 버튼 + 리더)                |
 | `src/utils/powerDom.ts`                                  | 통나무 버튼 판별, 재생 상태 확인               |
 | `src/feature/recordCapture.ts`                           | 녹화·스크린샷 버튼 마운트                      |
@@ -331,6 +355,7 @@
 | `tests/followingList.test.ts`                            | 팔로잉 목록 정리 회귀 테스트 9개               |
 | `tests/wheelVolume.test.ts`                              | 휠 음량 조절·볼륨 툴팁 회귀 테스트 21개        |
 | `tests/layoutCleanup.test.ts`                            | 화면 정리·공지 파싱 회귀 테스트 17개           |
+| `tests/settingModal.test.tsx`                            | 설정 모달 열기·닫기·리스너 정리 테스트 4개     |
 | `tests/setup.ts`                                         | Node 26 + Vitest jsdom localStorage 스텁       |
 | `.github/workflows/build-release.yml`                    | main 푸시 시 테스트·빌드 후 latest 릴리스 zip  |
 
@@ -338,13 +363,13 @@
 
 ```sh
 npx --yes yarn@1.22.22 install --frozen-lockfile
-npx --yes yarn@1.22.22 test     # 121/121 통과
+npx --yes yarn@1.22.22 test     # 125/125 통과
 npx --yes yarn@1.22.22 build    # 성공, dist/build-info.json 생성
-npx --yes yarn@1.22.22 lint     # 실패: src/utils/trace.ts 의 기존 오류 1건 (업스트림 원본 문제)
+npx --yes yarn@1.22.22 lint     # 통과 (--max-warnings 0)
 ```
 
-`lint` 오류는 우리 변경과 무관한 **기존 업스트림 문제**다. 고칠 때는 별도 커밋으로 분리한다.
-변경 파일만 대상으로 한 ESLint 검사는 통과한다.
+v2.5.0에서 기존 업스트림 lint 오류(`src/utils/trace.ts`)와 컴포넌트 hook 의존성 경고를
+정리해 전체 lint가 통과한다.
 
 Node 22+ / 26 은 `localStorage` 전역을 실험적으로 정의하지만 옵션이 없으면 `undefined`다.
 Vitest 0.34 의 jsdom 환경이 이 전역을 덮어쓰지 않으므로, `tests/setup.ts`에서 테스트용

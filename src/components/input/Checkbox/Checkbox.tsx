@@ -13,9 +13,9 @@ export default function Checkbox({ id, children, className, disabled }: Checkbox
 
   useEffect(() => {
     chrome.storage.local.get([id], res => {
-      setChecked(res[id]);
+      setChecked(Boolean(res[id]));
     });
-  }, []);
+  }, [id]);
 
   const onChangeHandler = () => {
     if (disabled) return;

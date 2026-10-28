@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type CSSProperties } from 'react';
 
 import './Range.css';
 
@@ -44,6 +44,8 @@ export default function Range({
     chrome.storage.local.set({ [id]: defaultValue });
   };
 
+  const progress = max === min ? 0 : Math.min(100, Math.max(0, ((value - min) / (max - min)) * 100));
+
   return (
     <div className={`form-group czp-range-group ${className}`}>
       {children}
@@ -57,6 +59,7 @@ export default function Range({
           step={step}
           value={value}
           onChange={onChange}
+          style={{ '--czp-range-progress': `${progress}%` } as CSSProperties}
         />
         <span className="czp-range-value">
           {value.toFixed(digits)}

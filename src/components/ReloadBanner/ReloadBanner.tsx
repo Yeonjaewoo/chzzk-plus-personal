@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react';
 
+import './ReloadBanner.css';
+
 interface ReloadBannerProps {
   watchKeys: string[];
 }
@@ -46,26 +48,9 @@ function ReloadBanner({ watchKeys }: ReloadBannerProps) {
   };
 
   return (
-    <button
-      type="button"
-      onClick={handleReload}
-      style={{
-        position: 'absolute',
-        bottom: '-60.8px',
-        left: 0,
-        width: '100%',
-        height: '2.5rem',
-        background: 'rgba(0, 255, 163, 0.9)',
-        border: 'none',
-        cursor: 'pointer',
-        fontSize: '0.8rem',
-        fontWeight: 600,
-        color: '#000',
-        opacity: 0.8,
-        zIndex: 10,
-      }}
-    >
-      새로고침하여 설정 반영
+    <button type="button" className="czp-reload-banner" onClick={handleReload}>
+      <span className="czp-reload-banner-text">변경한 설정을 적용하려면 새로고침이 필요합니다</span>
+      <span className="czp-reload-banner-action">새로고침</span>
     </button>
   );
 }

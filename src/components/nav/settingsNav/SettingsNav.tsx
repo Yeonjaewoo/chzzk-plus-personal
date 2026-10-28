@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import './SettingsNav.css';
 
 export interface SettingsNavItem {
@@ -10,7 +10,62 @@ interface SettingsNavProps {
   items: SettingsNavItem[];
   scrollContainerRef: React.RefObject<HTMLElement>;
   title?: string;
+  brandName?: string;
+  brandTagline?: string;
+  footer?: ReactNode;
 }
+
+const NAV_ICONS: Record<string, ReactNode> = {
+  'section-sidebar': (
+    <>
+      <rect x="3" y="4" width="18" height="16" rx="3" />
+      <path d="M9 4v16" />
+    </>
+  ),
+  'section-cleanup': (
+    <>
+      <path d="M4 7h16M4 12h10M4 17h7" />
+      <path d="m16.5 15 2 2 3-3" />
+    </>
+  ),
+  'section-channel': (
+    <>
+      <circle cx="12" cy="8" r="3.5" />
+      <path d="M5 20a7 7 0 0 1 14 0" />
+    </>
+  ),
+  'section-player': (
+    <>
+      <rect x="3" y="5" width="18" height="14" rx="3" />
+      <path d="m10 9 5 3-5 3z" />
+    </>
+  ),
+  'section-live': (
+    <>
+      <circle cx="12" cy="12" r="2" />
+      <path d="M7.5 7.5a6.4 6.4 0 0 0 0 9M16.5 7.5a6.4 6.4 0 0 1 0 9" />
+      <path d="M4.8 4.8a10 10 0 0 0 0 14.4M19.2 4.8a10 10 0 0 1 0 14.4" />
+    </>
+  ),
+  'section-chat': (
+    <>
+      <path d="M4 5h16v11H9l-5 4z" />
+      <path d="M8 9h8M8 12h5" />
+    </>
+  ),
+  'section-ads': (
+    <>
+      <path d="M12 3 4.5 6v5.5c0 4.4 3.1 7.8 7.5 9.5 4.4-1.7 7.5-5.1 7.5-9.5V6z" />
+      <path d="m9 12 2 2 4-4" />
+    </>
+  ),
+  'section-etc': (
+    <>
+      <circle cx="12" cy="12" r="3" />
+      <path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6 7 7M17 17l1.4 1.4M18.4 5.6 17 7M7 17l-1.4 1.4" />
+    </>
+  ),
+};
 
 /**
  * 좌측 TOC(목차) 네비게이션.
@@ -18,7 +73,14 @@ interface SettingsNavProps {
  * - 우측 스크롤 영역을 IntersectionObserver로 관찰하여
  *   현재 보이는 섹션에 맞춰 active 상태를 자동으로 갱신
  */
-function SettingsNav({ items, scrollContainerRef, title = '설정 메뉴' }: SettingsNavProps) {
+function SettingsNav({
+  items,
+  scrollContainerRef,
+  title = '설정 메뉴',
+  brandName = '치즈 플러스',
+  brandTagline = 'CHZZK PLUS',
+  footer,
+}: SettingsNavProps) {
   const [activeId, setActiveId] = useState<string>(items[0]?.id ?? '');
   // 클릭으로 직접 이동 중일 때는 옵저버가 활성 상태를 덮어쓰지 않도록 잠시 잠금
   const isClickScrolling = useRef(false);
@@ -32,36 +94,48 @@ function SettingsNav({ items, scrollContainerRef, title = '설정 메뉴' }: Set
 
     if (sections.length === 0) return;
 
-    // 각 섹션의 현재 교차 비율을 추적해서, "가장 위쪽에 보이는" 섹션을 active로 판단
-    const ratios = new Map<string, number>();
+    // 섹션 경계가 바뀔 때마다 컨테이너 상단에 가장 가까운 섹션을 active로 판단한다.
+    // (이전 섹션이 1~2px 남아 있어도 새 섹션으로 넘어가도록 위치를 직접 비교)
+    const updateActive = () => {
+      if (isClickScrolling.current) return;
 
-    const observer = new IntersectionObserver(
-      entries => {
-        entries.forEach(entry => {
-          ratios.set(entry.target.id, entry.isIntersecting ? entry.intersectionRatio : 0);
-        });
+      const containerTop = container.getBoundingClientRect().top;
+      const atBottom = container.scrollTop + container.clientHeight >= container.scrollHeight - 8;
 
-        // active 상태 반영만 클릭 스크롤 중에는 보류한다.
-        if (isClickScrolling.current) return;
+      if (atBottom) {
+        const lastId = items[items.length - 1]?.id;
+        if (lastId) setActiveId(lastId);
+        return;
+      }
 
-        const visibleIds = items.map(item => item.id).filter(id => (ratios.get(id) ?? 0) > 0);
+      let nextId = items[0]?.id ?? '';
 
-        if (visibleIds.length > 0) {
-          setActiveId(visibleIds[0]);
-        }
-      },
-      {
-        root: container,
-        // 컨테이너 상단에 가까울수록 먼저 active로 인식되도록 상단 마진을 줄임
-        rootMargin: '0px 0px -70% 0px',
-        threshold: [0, 0.1, 0.5, 1],
-      },
-    );
+      for (const section of sections) {
+        if (section.getBoundingClientRect().top - containerTop > 24) break;
+        nextId = section.id;
+      }
+
+      setActiveId(nextId);
+    };
+
+    const observer = new IntersectionObserver(updateActive, {
+      root: container,
+      // 상단 근처에서 섹션이 바뀌도록 관찰 범위를 컨테이너 위쪽 30%로 제한
+      rootMargin: '0px 0px -70% 0px',
+      threshold: [0, 0.1, 0.5, 1],
+    });
 
     sections.forEach(section => observer.observe(section));
 
     return () => observer.disconnect();
   }, [items, scrollContainerRef]);
+
+  useEffect(
+    () => () => {
+      if (clickScrollTimeout.current) clearTimeout(clickScrollTimeout.current);
+    },
+    [],
+  );
 
   const handleClick = (id: string) => {
     const container = scrollContainerRef.current;
@@ -81,7 +155,23 @@ function SettingsNav({ items, scrollContainerRef, title = '설정 메뉴' }: Set
 
   return (
     <nav className="settings-nav" aria-label={title}>
-      <h1 className="settings-nav-title">{title}</h1>
+      <div className="settings-nav-brand">
+        <span className="settings-nav-mark" aria-hidden>
+          <svg viewBox="0 0 28 28" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <rect width="28" height="28" rx="9" fill="currentColor" />
+            <path d="M6 11.8 21 5.5l4 5.2V21a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2V11.8Z" fill="#101113" />
+            <circle cx="11" cy="17" r="1.4" fill="currentColor" />
+            <circle cx="16" cy="19" r="1.1" fill="currentColor" />
+            <circle cx="18" cy="14" r="1.2" fill="currentColor" />
+          </svg>
+        </span>
+        <span className="settings-nav-brand-copy">
+          <strong>{brandName}</strong>
+          <span>{brandTagline}</span>
+        </span>
+      </div>
+
+      <p className="settings-nav-label">{title}</p>
       <ul className="settings-nav-list">
         {items.map(item => (
           <li key={item.id}>
@@ -89,13 +179,27 @@ function SettingsNav({ items, scrollContainerRef, title = '설정 메뉴' }: Set
               type="button"
               className={`settings-nav-item${item.id === activeId ? ' active' : ''}`}
               onClick={() => handleClick(item.id)}
-              aria-current={item.id === activeId ? 'true' : undefined}
+              aria-current={item.id === activeId ? 'page' : undefined}
             >
-              {item.label}
+              <svg
+                className="settings-nav-icon"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.8"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                aria-hidden
+              >
+                {NAV_ICONS[item.id] ?? NAV_ICONS['section-etc']}
+              </svg>
+              <span>{item.label}</span>
             </button>
           </li>
         ))}
       </ul>
+
+      {footer ? <div className="settings-nav-footer">{footer}</div> : null}
     </nav>
   );
 }

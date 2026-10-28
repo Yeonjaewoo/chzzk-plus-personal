@@ -1,49 +1,81 @@
-#czp-list {
+.popup #czp-list {
   display: flex;
   flex-direction: column;
-  gap: 0.25rem;
-}
-
-.czp-list-item {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  border-radius: 8px;
-  position: relative;
   width: 100%;
-  color: #c9cedc;
-  font-size: 14px;
-  line-height: 1.2;
-  user-select: none;
-  height: fit-content;
-  padding-block: 5px;
-  font-weight: 600;
-  border: 1px solid var(--color-bg-05, #4d4d4d);
-}
-.czp-list-item span {
-  margin-left: 0.5rem;
-}
-.czp-list-item button {
-  margin-right: 0.5rem;
 }
 
-.czp-list-item:hover {
-  text-decoration: none;
-  background-color: hsla(0, 0%, 100%, 0.1);
+.popup #czp-list .czp-list-body {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 4px 16px 16px 2.5rem;
 }
 
-#czp-list-input-wrapper {
+.popup #czp-list .czp-list-body::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 16px;
+  left: 1.35rem;
+  width: 1px;
+  background: linear-gradient(to bottom, transparent, var(--czp-border) 14%, var(--czp-border) 86%, transparent);
+}
+
+.popup #czp-list-input-wrapper {
   display: flex;
   flex-direction: row;
   justify-content: space-between;
+  width: 100%;
 }
 
-#czp-list-input-wrapper input {
+.popup #czp-list-input-wrapper input {
   flex: 1;
 }
 
-#czp-list .czp-list-body {
+.popup .czp-list-items {
   display: flex;
   flex-direction: column;
-  gap: 0.5rem;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.popup .czp-list-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  height: auto;
+  padding: 8px 8px 8px 12px;
+  color: var(--czp-text);
+  background: var(--czp-surface-raised);
+  border: 1px solid var(--czp-border);
+  border-radius: 11px;
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.35;
+  user-select: none;
+  transition:
+    background-color 0.16s var(--czp-ease),
+    border-color 0.16s var(--czp-ease);
+}
+
+.popup .czp-list-item:hover {
+  background: rgba(255, 255, 255, 0.075);
+  border-color: var(--czp-border-strong);
+}
+
+.popup .czp-list-item span {
+  min-width: 0;
+  margin-left: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.popup .czp-list-item button {
+  margin-right: 0;
 }

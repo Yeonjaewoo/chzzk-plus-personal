@@ -9,9 +9,9 @@ const ColorPicker = ({ id, children, className }: CheckboxProps) => {
 
   useEffect(() => {
     chrome.storage.local.get([id], res => {
-      setSelectedColor(res[id]);
+      setSelectedColor(typeof res[id] === 'string' ? res[id] : '#000000');
     });
-  }, []);
+  }, [id]);
 
   const handleColorChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const newColor = e.target.value;

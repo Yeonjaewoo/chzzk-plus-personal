@@ -1,22 +1,40 @@
-.czp-text-button {
-  background-color: #2e3033;
-  border-radius: 8px;
-  color: rgba(255, 255, 255, 0.4);
+.popup .czp-text-button {
+  height: 32px;
   flex: none;
-  font-size: 13px;
-  height: 28px;
   margin-left: auto;
-  padding: 0 9px;
+  padding: 0 11px;
+  color: var(--czp-text);
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid var(--czp-border);
+  border-radius: 9px;
   outline: none;
   cursor: pointer;
-  box-sizing: border-box;
-  border: 0;
-  font-weight: 900;
+  font-size: 12.5px;
+  font-weight: 600;
+  line-height: 1;
+  transition:
+    background-color 0.16s var(--czp-ease),
+    border-color 0.16s var(--czp-ease),
+    color 0.16s var(--czp-ease);
 }
-.czp-text-button:hover {
-  background-color: hsla(0, 0%, 100%, 0.1);
+
+.popup .czp-text-button:hover {
+  background: rgba(255, 255, 255, 0.1);
+  border-color: var(--czp-border-strong);
 }
-.czp-text-button.isActive {
-  background-color: rgba(0, 255, 163, 0.9);
-  color: #000;
+
+.popup .czp-text-button:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 3px rgba(0, 255, 163, 0.18);
+}
+
+.popup .czp-text-button.isActive {
+  color: #0b0c0e;
+  background: var(--czp-accent);
+  border-color: var(--czp-accent);
+}
+
+.popup .czp-text-button.isActive:hover {
+  background: var(--czp-accent-strong);
+  border-color: var(--czp-accent-strong);
 }

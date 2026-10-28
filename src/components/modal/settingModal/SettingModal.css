@@ -1,51 +1,101 @@
-.czp-setting-modal {
-    position: fixed;
-    width: 50rem;
-    height: 40rem;
-    left: 50%;
-    top: 40%;
-    transform: translate(-50%, -40%);
-    box-shadow: 0 0 30px 0 var(--color-shadow-layer03-02), 0 0 6px 0 var(--color-shadow-layer03-01);
-    z-index: 9999;
-    scrollbar-width: none;
-    border-radius: 0.5rem;
-    background: var(--color-bg-02);
-}
-.czp-setting-modal .popup {
-    padding: 0rem;
-    /* overflow-y: auto; */
-    height: 100%; 
-    /* scrollbar-color: transparent; */
+.czp-setting-modal-layer {
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  background: rgba(0, 0, 0, 0.58);
+  backdrop-filter: blur(6px);
 }
 
-/* .czp-setting-modal .popup::-webkit-scrollbar {
-    width: 8px; 
-    border-radius: 4px;
+.czp-setting-modal {
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  width: 50rem;
+  max-width: calc(100vw - 48px);
+  height: 40rem;
+  max-height: calc(100vh - 48px);
+  overflow: hidden;
+  color: var(--czp-text);
+  background: var(--czp-bg);
+  border: 1px solid var(--czp-border-strong);
+  border-radius: 20px;
+  box-shadow:
+    var(--czp-shadow),
+    0 0 0 1px rgba(0, 0, 0, 0.4);
 }
-.czp-setting-modal .popup::-webkit-scrollbar-thumb {
-    background-color: var(--sem-color-surface-neutral-base, #2e3033);
-    border-radius: 4px;
-} 
-.czp-setting-modal .popup::-webkit-scrollbar-track {
-    background-color: var(--ref-color-neutral-3, #f0f1f2);
-    border-radius: 4px;
-    background-clip: padding-box; 
-}  */
 
 .czp-setting-modal-head {
-    display: flex;
-    justify-content: space-between;
-    padding: 1rem;
+  display: flex;
+  flex: 0 0 64px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 0 20px;
+  background: var(--czp-nav-bg);
+  border-bottom: 1px solid var(--czp-border);
 }
-.czp-setting-modal-head h3 {
-    font-family: 'Pretendard Variable';
-    font-size: 1.5rem;
+
+.czp-setting-modal-head-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
 }
-.czp-setting-modal-close-btn {
-  /* position: absolute;
-  right: 0.5rem;
-  top: 0.5rem; */
-  color: var(--color-content-02);
-  font-size: 1.5rem;
-  font-family: 'Sandoll Nemony2';
+
+.czp-setting-modal-head-copy span {
+  color: var(--czp-text-tertiary);
+  font-size: 9.5px;
+  font-weight: 700;
+  letter-spacing: 0.13em;
+  line-height: 1.2;
+}
+
+.czp-setting-modal-head-copy h3 {
+  margin: 0;
+  color: var(--czp-text);
+  font-family: inherit;
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 1.3;
+}
+
+.czp-setting-modal .popup {
+  flex: 1 1 auto;
+  width: 100%;
+  height: auto;
+  min-height: 0;
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+}
+
+/* 모달 헤더와 사이드바 브랜드가 중복되지 않도록 모달에서는 사이드바 브랜드를 숨긴다. */
+.czp-setting-modal .settings-nav-brand {
+  display: none;
+}
+
+.czp-setting-modal .settings-nav {
+  padding-top: 20px;
+}
+
+.czp-setting-modal .czp-reload-banner {
+  right: 20px;
+  bottom: 16px;
+  left: calc(11rem + 20px);
+}
+
+@media (max-width: 720px) {
+  .czp-setting-modal-layer {
+    padding: 12px;
+  }
+
+  .czp-setting-modal {
+    max-width: calc(100vw - 24px);
+    max-height: calc(100vh - 24px);
+    border-radius: 16px;
+  }
 }

@@ -148,26 +148,36 @@ function App() {
 
   return (
     <div className="popup">
-      <SettingsNav items={NAV_ITEMS} scrollContainerRef={scrollContainerRef} />
+      <SettingsNav
+        items={NAV_ITEMS}
+        scrollContainerRef={scrollContainerRef}
+        footer={
+          <div className="settings-nav-meta">
+            <span className="settings-nav-version">v{APP_VERSION}</span>
+            {SHORT_COMMIT && SHORT_COMMIT !== 'unknown' ? (
+              <span className="settings-nav-build" title={BUILD_INFO.buildId}>
+                {SHORT_COMMIT}
+              </span>
+            ) : null}
+          </div>
+        }
+      />
 
       <div className="settings-content" ref={scrollContainerRef}>
-        <div className="settings-content-header">
-          <img src={'https://github.com/kyechan99/chzzk-plus/raw/main/public/icon128.png'} alt="cheese-plus" />
-          <h2 className="settings-content-title">확장 프로그램 설정</h2>
-        </div>
+        <header className="settings-content-header">
+          <div className="settings-hero-copy">
+            <span className="settings-eyebrow">CHZZK EXTENSION</span>
+            <h1 className="settings-content-title">설정</h1>
+            <p className="settings-hero-desc">치지직을 더 편하게 쓰기 위한 기능을 한곳에서 관리하세요.</p>
+          </div>
 
-        <div className="settings-content-body">
-          <URLButton href="https://chzzk.naver.com/">Chzzk 이동하기</URLButton>
-
-          <URLButton variant="secondary" href="https://github.com/kyechan99/chzzk-plus/issues">
-            버그 및 기능 제보
-          </URLButton>
-        </div>
-
-        <p className="version" title={BUILD_INFO.buildId}>
-          v{APP_VERSION}
-          {SHORT_COMMIT && SHORT_COMMIT !== 'unknown' ? <span className="version-build"> · {SHORT_COMMIT}</span> : null}
-        </p>
+          <div className="settings-content-body">
+            <URLButton href="https://chzzk.naver.com/">치지직 열기</URLButton>
+            <URLButton variant="secondary" href="https://github.com/kyechan99/chzzk-plus/issues">
+              제보하기
+            </URLButton>
+          </div>
+        </header>
 
         {updateStatus?.pending && (
           <div className="update-notice" role="status">
@@ -183,9 +193,12 @@ function App() {
           </div>
         )}
 
-        <p className="description">* 표시된 설정은 새로고침 후 적용됩니다</p>
-
-        <hr />
+        <div className="settings-note">
+          <span className="settings-note-icon" aria-hidden>
+            i
+          </span>
+          <span>* 표시된 설정은 새로고침 후 적용됩니다</span>
+        </div>
 
         <div className="setting-group" id="section-sidebar">
           <h2 className="setting-label">사이드바</h2>
@@ -236,57 +249,53 @@ function App() {
           </div>
         </div>
 
-        <hr />
         <LayoutCleanupSettings />
 
-        <hr />
         <div className="setting-group" id="section-channel">
           <h2 className="setting-label">채널</h2>
-          <Checkbox id={BLOCKED_STREAMER}>
-            <div className="menu">
-              <p className="menu-title">차단한 방송 완전 제거</p>
-              <p className="menu-desc">라이브 목록에서 차단한 방송 완전 제거</p>
-            </div>
-          </Checkbox>
+          <div className="menus">
+            <Checkbox id={BLOCKED_STREAMER}>
+              <div className="menu">
+                <p className="menu-title">차단한 방송 완전 제거</p>
+                <p className="menu-desc">라이브 목록에서 차단한 방송 완전 제거</p>
+              </div>
+            </Checkbox>
 
-          <div className="form-group">
-            <div className="menus">
+            <div className="form-group">
               <div className="menu">
                 <p className="menu-title">팔로잉 채널 변경 알림</p>
                 <p className="menu-desc">우측 상단에 토스트로 표시 (최대 4개)</p>
               </div>
             </div>
+
+            <Checkbox id={FOLLOW_NOTIFY_START} className="depth-2">
+              <div className="menu">
+                <p className="menu-title">방송 시작 알림</p>
+                <p className="menu-desc">(팔로잉 채널이 열려있어야 동작)</p>
+              </div>
+            </Checkbox>
+            <Checkbox id={FOLLOW_NOTIFY_END} className="depth-2 depth-last">
+              <div className="menu">
+                <p className="menu-title">방송 종료 알림</p>
+                <p className="menu-desc">(팔로잉 채널이 열려있어야 동작)</p>
+              </div>
+            </Checkbox>
+
+            <Checkbox id={LIVE_NEW_TAB}>
+              <div className="menu">
+                <p className="menu-title">생방송 새 탭으로 열기</p>
+                <p className="menu-desc">방송 채널에 진입할때 새 탭에서 엽니다</p>
+              </div>
+            </Checkbox>
+            <Checkbox id={LIVE_NEW_TAB_BACKGROUND} className="depth-2 depth-last">
+              <div className="menu">
+                <p className="menu-title">백그라운드로 열기</p>
+                <p className="menu-desc">'새 탭으로 열기'가 켜져 있어야 동작</p>
+                <p className="menu-desc">현재 탭을 유지한 채 뒤에서 엽니다</p>
+              </div>
+            </Checkbox>
           </div>
-
-          <Checkbox id={FOLLOW_NOTIFY_START} className="depth-2">
-            <div className="menu">
-              <p className="menu-title">방송 시작 알림</p>
-              <p className="menu-desc">(팔로잉 채널이 열려있어야 동작)</p>
-            </div>
-          </Checkbox>
-          <Checkbox id={FOLLOW_NOTIFY_END} className="depth-2 depth-last">
-            <div className="menu">
-              <p className="menu-title">방송 종료 알림</p>
-              <p className="menu-desc">(팔로잉 채널이 열려있어야 동작)</p>
-            </div>
-          </Checkbox>
-
-          <Checkbox id={LIVE_NEW_TAB}>
-            <div className="menu">
-              <p className="menu-title">생방송 새 탭으로 열기</p>
-              <p className="menu-desc">방송 채널에 진입할때 새 탭에서 엽니다</p>
-            </div>
-          </Checkbox>
-          <Checkbox id={LIVE_NEW_TAB_BACKGROUND} className="depth-2 depth-last">
-            <div className="menu">
-              <p className="menu-title">백그라운드로 열기</p>
-              <p className="menu-desc">'새 탭으로 열기'가 켜져 있어야 동작</p>
-              <p className="menu-desc">현재 탭을 유지한 채 뒤에서 엽니다</p>
-            </div>
-          </Checkbox>
         </div>
-
-        <hr />
 
         <div className="setting-group" id="section-player">
           <h2 className="setting-label">플레이어</h2>
@@ -328,8 +337,8 @@ function App() {
               </div>
             </Checkbox>
 
-            <Select id={CAPTURE_MODE} options={CAPTURE_MODE_OPTIONS}>
-              <div className="menu depth-2 depth-last">
+            <Select id={CAPTURE_MODE} options={CAPTURE_MODE_OPTIONS} className="depth-2 depth-last">
+              <div className="menu">
                 <p className="menu-title">스크린샷 저장 방식</p>
                 <p className="menu-desc">클립보드는 붙여넣기로 바로 사용</p>
               </div>
@@ -459,8 +468,6 @@ function App() {
           </div>
         </div>
 
-        <hr />
-
         <div className="setting-group" id="section-live">
           <h2 className="setting-label">생방송</h2>
 
@@ -511,8 +518,6 @@ function App() {
           </div>
         </div>
 
-        <hr />
-
         <div className="setting-group" id="section-chat">
           <h2 className="setting-label">채팅</h2>
           <div className="menus">
@@ -534,8 +539,9 @@ function App() {
               options={CHAT_TIMESTAMP_FORMAT_OPTIONS.map(op => {
                 return { name: op, value: op };
               })}
+              className="depth-2"
             >
-              <div className="menu depth-2">
+              <div className="menu">
                 <p className="menu-title">Timestamp format</p>
               </div>
             </Select>
@@ -622,8 +628,6 @@ function App() {
           </div>
         </div>
 
-        <hr />
-
         <div className="setting-group" id="section-ads">
           <h2 className="setting-label">광고·화질</h2>
           <div className="menus">
@@ -643,8 +647,8 @@ function App() {
               </div>
             </Checkbox>
 
-            <Select id={PREFERRED_QUALITY} options={PREFERRED_QUALITY_OPTIONS}>
-              <div className="menu depth-2 depth-last">
+            <Select id={PREFERRED_QUALITY} options={PREFERRED_QUALITY_OPTIONS} className="depth-2 depth-last">
+              <div className="menu">
                 <p className="menu-title">선호 화질</p>
                 <p className="menu-desc">플레이어가 지원하는 화질 중 지정값으로 시작</p>
               </div>
@@ -659,8 +663,6 @@ function App() {
             </div>
           </div>
         </div>
-
-        <hr />
 
         <div className="setting-group" id="section-etc">
           <h2 className="setting-label">기타</h2>
@@ -690,9 +692,8 @@ function App() {
           </div>
         </div>
 
-        <hr />
-
-        <div className="settings-disclaimer">
+        <details className="settings-disclaimer">
+          <summary>안내 및 고지</summary>
           <ul>
             <li>치즈 플러스는 스트리밍 서비스 치지직(Chzzk)을 위한 비공식 오픈소스 확장 프로그램입니다.</li>
             <li>본 확장 프로그램은 치지직 및 네이버와 어떠한 공식적인 연관이나 제휴 관계가 없습니다.</li>
@@ -713,7 +714,7 @@ function App() {
               기능 제안 및 개발 기여 모두 적극적으로 받고있습니다.
             </li>
           </ul>
-        </div>
+        </details>
       </div>
 
       <ReloadBanner watchKeys={NEEDS_RELOAD_KEYS} />

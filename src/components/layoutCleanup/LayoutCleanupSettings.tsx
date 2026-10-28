@@ -62,7 +62,7 @@ interface OptionCheckboxProps {
 }
 
 const OptionCheckbox = ({ label, checked, disabled = false, onChange }: OptionCheckboxProps) => (
-  <label className={`czp-cleanup-option ${disabled ? 'is-disabled' : ''}`}>
+  <label className={`czp-cleanup-option ${checked ? 'is-checked' : ''} ${disabled ? 'is-disabled' : ''}`}>
     <input type="checkbox" checked={checked} disabled={disabled} onChange={onChange} />
     <span>{label}</span>
   </label>

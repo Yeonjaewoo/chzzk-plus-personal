@@ -21,7 +21,7 @@ const List = ({ children, id, inputPlaceholder = '입력해주세요', saveButto
         setListItems(result[id]);
       }
     });
-  }, []);
+  }, [id]);
 
   const handleAddItem = () => {
     if (newItem.trim() !== '') {
@@ -50,12 +50,12 @@ const List = ({ children, id, inputPlaceholder = '입력해주세요', saveButto
         </div>
 
         <Collapsible label={`등록된 유저 ${listItems.length}명`}>
-          <ul className="czp-fav-mgr-list">
+          <ul className="czp-list-items">
             {listItems.map((item, index) => (
-              <div key={index} className="czp-list-item">
+              <li key={index} className="czp-list-item">
                 <span>{item}</span>
                 <CloseButton onClick={() => handleRemoveItem(index)} />
-              </div>
+              </li>
             ))}
           </ul>
         </Collapsible>

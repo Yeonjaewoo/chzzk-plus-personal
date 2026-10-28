@@ -8,16 +8,17 @@ type OptionType = {
 interface SelectProps extends React.PropsWithChildren {
   id: string;
   options: OptionType[];
+  className?: string;
 }
 
-export const Select = ({ id, options, children }: SelectProps) => {
+export const Select = ({ id, options, children, className }: SelectProps) => {
   const [selectValue, setSelectValue] = useState<string>();
 
   useEffect(() => {
     chrome.storage.local.get([id], res => {
       setSelectValue(res[id]);
     });
-  }, []);
+  }, [id]);
 
   const onChangeHandler = (e: React.ChangeEvent<HTMLSelectElement>) => {
     setSelectValue(e.target.value);
@@ -26,7 +27,7 @@ export const Select = ({ id, options, children }: SelectProps) => {
 
   return (
     <>
-      <div className="form-group">
+      <div className={`form-group ${className ?? ''}`}>
         {children}
         <select value={selectValue} onChange={onChangeHandler} className="form-select">
           {options.map(option => (
