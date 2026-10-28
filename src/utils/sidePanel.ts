@@ -25,3 +25,19 @@ export function getCurrentWindowId(): Promise<number | undefined> {
 export function openSettingsSidePanel(windowId: number): Promise<void> {
   return chrome.sidePanel.open({ windowId });
 }
+
+/**
+ * side_panel 을 선언하면 툴바 아이콘이 기본적으로 사이드 패널을 연다.
+ * default_popup 설정 팝업이 계속 열리도록 그 동작을 끈다.
+ */
+export function disableSidePanelActionClick(): void {
+  if (typeof chrome === 'undefined' || typeof chrome.sidePanel?.setPanelBehavior !== 'function') return;
+
+  try {
+    chrome.sidePanel.setPanelBehavior({ openPanelOnActionClick: false }).catch(() => {
+      // 사이드 패널 동작을 바꿀 수 없는 브라우저에서는 무시한다.
+    });
+  } catch {
+    // 콜백 전용 구현 등 promise 를 돌려주지 않는 환경도 무시한다.
+  }
+}

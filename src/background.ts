@@ -47,6 +47,11 @@ import {
   type UpdateStatus,
 } from './constants/update';
 import { BUILD_INFO, isBuildInfo, shouldReloadForBuild, type BuildInfo } from './utils/buildInfo';
+import { disableSidePanelActionClick } from './utils/sidePanel';
+
+// side_panel 선언만으로는 툴바 아이콘이 사이드 패널을 연다.
+// 설정 팝업(default_popup)이 열리도록 서비스 워커가 시작될 때 동작을 끈다.
+disableSidePanelActionClick();
 
 const defaultValues: Record<string, unknown> = {
   [PREVIEW_ENABLE]: true,

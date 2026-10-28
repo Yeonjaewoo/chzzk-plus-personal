@@ -196,7 +196,7 @@
 }
 
 /* Chrome 사이드 패널: 세로 사이드바를 가로 스크롤 탭으로 전환한다. */
-@media (max-width: 799px) {
+@media (min-width: 240px) and (max-width: 799px) {
   .settings-nav {
     flex-direction: row;
     align-items: center;

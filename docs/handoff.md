@@ -9,7 +9,7 @@
 - 저장소: `https://github.com/Yeonjaewoo/chzzk-plus-personal` (**private**)
 - `origin` = 내 저장소, `upstream` = `kyechan99/chzzk-plus` (MIT, 원작자 표기 유지)
 - 기준 버전: 업스트림 v2.0.8 (`fb3f219`)
-- 현재 버전: v2.6.0 (Chrome 사이드 패널 + 설정 UI 개편)
+- 현재 버전: v2.6.1 (Chrome 사이드 패널 팝업 회귀 수정)
 
 ## 2. 확정 요구사항
 
@@ -53,6 +53,7 @@
 | (v2.5.0)  | 설정 화면·설정 모달 UI 개편 (Toss 스타일)         |
 | (v2.5.1)  | 설정 모달 배경 블러 제거 + 제보하기 버튼 제거     |
 | (v2.6.0)  | Chrome 사이드 패널에서 설정 열기                  |
+| (v2.6.1)  | 툴바 아이콘 팝업 복구 + 패널 버튼 표시 수정       |
 
 ### 릴리스 zip 자동화 (`.github/workflows/build-release.yml`)
 
@@ -100,7 +101,7 @@
   - `%LOCALAPPDATA%\CheesePlusUpdater\backups`에 최근 5개 백업
   - `robocopy /MIR`로 교체 후 `manifest.json`/`build-info.json` 검증, 실패 시 자동 복원
   - 소스 저장소 루트(`.git`/`src`)는 실수 방지를 위해 거부
-- `tests/buildInfo.test.ts` 8개, `tests/releaseNotes.test.ts` 17개, `tests/followingList.test.ts` 9개, `tests/wheelVolume.test.ts` 21개, `tests/layoutCleanup.test.ts` 17개, `tests/settingModal.test.tsx` 5개, `tests/sidePanel.test.ts` 3개 추가. 전체 테스트 129개.
+- `tests/buildInfo.test.ts` 8개, `tests/releaseNotes.test.ts` 17개, `tests/followingList.test.ts` 9개, `tests/wheelVolume.test.ts` 21개, `tests/layoutCleanup.test.ts` 17개, `tests/settingModal.test.tsx` 5개, `tests/sidePanel.test.ts` 6개 추가. 전체 테스트 132개.
 - **한계**: Mac에는 PowerShell이 없어 스크립트 자체를 실행 검증하지 못했다.
   Windows에서 2.0.9 → 2.1.0 첫 업데이트와 2.1.0 → 다음 빌드 자동 재로드를 확인해야 한다.
 
@@ -270,7 +271,7 @@
 - 이번 개편 범위는 **설정 화면과 설정 모달**까지다. 플레이어·채팅에 주입되는
   버튼/모달은 기존 UI를 유지한다.
 - 회귀 테스트 `tests/settingModal.test.tsx` 5개 (열기·dialog 의미·Escape·바깥 클릭·
-  닫기 버튼·리스너 정리·사이드 패널 버튼). 전체 테스트 129개.
+  닫기 버튼·리스너 정리·사이드 패널 버튼). 전체 테스트 132개.
 
 ### Chrome 사이드 패널 (v2.6.0)
 
@@ -286,8 +287,21 @@
   색상 선택이 다음 줄로 내려가도록 반응형 레이아웃을 추가했다. 팝업(800×560)은
   기존 레이아웃을 유지한다.
 - 사이드 패널 폭에서는 패널 열기 버튼을 CSS로 숨긴다.
-- 회귀 테스트 `tests/sidePanel.test.ts` 3개 (manifest 권한·경로, 현재 창 ID,
-  사이드 패널 열기, 미지원 환경). 전체 테스트 129개.
+- 회귀 테스트 `tests/sidePanel.test.ts` 6개 (manifest 권한·경로, 현재 창 ID,
+  사이드 패널 열기, 미지원 환경, 툴바 아이콘 동작, 팝업 최소 크기 가드).
+  전체 테스트 132개.
+
+### 사이드 패널 회귀 수정 (v2.6.1)
+
+- `side_panel` 선언만으로는 툴바 아이콘이 `default_popup` 대신 사이드 패널을 열었다.
+  서비스 워커 시작 시 `chrome.sidePanel.setPanelBehavior({ openPanelOnActionClick: false })`를
+  호출해 아이콘이 설정 팝업을 열도록 되돌렸다. API가 없는 브라우저에서는 조용히 무시한다.
+- 반응형 규칙의 `width: 100%`가 Chrome 팝업의 최소 시작 크기(약 25px)에 먼저 적용되어,
+  팝업이 25×25로 접히는 문제가 있었다. 반응형 미디어 쿼리에 `min-width: 240px` 하한을
+  두어 팝업은 800×560 고정 크기를 유지하고, 실제 좁은 사이드 패널에서만 적용되게 했다.
+  이 때문에 팝업에 `크롬 패널에서 열기` 버튼이 보이지 않았다.
+- macOS Chrome 156에서 툴바 아이콘 → 800×560 팝업, `크롬 패널에서 열기` 표시,
+  사이드 패널 360px에서 가로 탭·버튼 숨김을 확인했다. Windows 실사용 확인은 남아 있다.
 
 ## 4. 실측 조사 결과 (2026-10-26, macOS 크롬)
 
@@ -328,10 +342,11 @@
 5. **녹화·스크린샷·자동 통나무 실사이트 검증** — 아래 7-1, 7-2 절차.
 6. ~~마우스 휠 음량 조절·볼륨 툴팁 Windows 실사용 검증 (v2.4.1)~~ — Windows 확인 완료.
 7. **화면 정리·공지사항 아이콘 Windows 실사용 검증** — 아래 7-6 절차.
-8. **설정 UI·Chrome 사이드 패널 Windows 실사용 확인 (v2.6.0)** — 800×560 팝업,
-   주입 설정 모달, 모든 섹션 스크롤·활성 표시, 새로고침 배너, 키보드 Escape/바깥 클릭
-   닫기를 확인한다. 팝업의 `크롬 패널에서 열기`로 사이드 패널이 열리고, 좁은 폭에서
-   상단 탭·설정 행이 깨지지 않는지 확인한다.
+8. **설정 UI·Chrome 사이드 패널 Windows 실사용 확인 (v2.6.1)** — 툴바 아이콘을
+   눌렀을 때 800×560 설정 팝업이 열리고 `크롬 패널에서 열기` 버튼이 보이는지 먼저
+   확인한다. 이어서 주입 설정 모달, 모든 섹션 스크롤·활성 표시, 새로고침 배너,
+   키보드 Escape/바깥 클릭 닫기를 확인한다. 팝업의 `크롬 패널에서 열기`로 사이드
+   패널이 열리고, 좁은 폭에서 상단 탭·설정 행이 깨지지 않는지 확인한다.
 9. 채팅 필터 → 사이드바 폴더 → 데스크톱 알림.
 
 ## 6. 주요 파일
@@ -389,7 +404,7 @@
 
 ```sh
 npx --yes yarn@1.22.22 install --frozen-lockfile
-npx --yes yarn@1.22.22 test     # 129/129 통과
+npx --yes yarn@1.22.22 test     # 132/132 통과
 npx --yes yarn@1.22.22 build    # 성공, dist/build-info.json 생성
 npx --yes yarn@1.22.22 lint     # 통과 (--max-warnings 0)
 ```

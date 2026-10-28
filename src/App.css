@@ -461,8 +461,13 @@
   color: var(--czp-accent);
 }
 
-/* Chrome 사이드 패널처럼 좁은 폭에서는 세로 사이드바를 상단 탭으로 바꾼다. */
-@media (max-width: 799px) {
+/*
+ * Chrome 사이드 패널처럼 좁은 폭에서는 세로 사이드바를 상단 탭으로 바꾼다.
+ * 팝업은 최소 크기(약 25px)로 시작한 뒤 내용 크기에 맞춰 커지므로, 하한 없이
+ * width: 100% 를 적용하면 팝업이 25px 로 접힌다. 하한을 두어 팝업은 800px
+ * 고정 크기를 유지하고, 실제 좁은 패널에서만 반응형 규칙이 적용되게 한다.
+ */
+@media (min-width: 240px) and (max-width: 799px) {
   .popup {
     flex-direction: column;
     width: 100%;
