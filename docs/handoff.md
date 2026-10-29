@@ -9,7 +9,7 @@
 - 저장소: `https://github.com/Yeonjaewoo/chzzk-plus-personal` (**private**)
 - `origin` = 내 저장소, `upstream` = `kyechan99/chzzk-plus` (MIT, 원작자 표기 유지)
 - 기준 버전: 업스트림 v2.0.8 (`fb3f219`)
-- 현재 버전: v2.6.1 (Chrome 사이드 패널 팝업 회귀 수정)
+- 현재 버전: v2.6.2 (사이드 패널 설정 탭 휠 스크롤)
 
 ## 2. 확정 요구사항
 
@@ -54,6 +54,7 @@
 | (v2.5.1)  | 설정 모달 배경 블러 제거 + 제보하기 버튼 제거     |
 | (v2.6.0)  | Chrome 사이드 패널에서 설정 열기                  |
 | (v2.6.1)  | 툴바 아이콘 팝업 복구 + 패널 버튼 표시 수정       |
+| (v2.6.2)  | 사이드 패널 설정 탭 마우스 휠 가로 스크롤         |
 
 ### 릴리스 zip 자동화 (`.github/workflows/build-release.yml`)
 
@@ -101,7 +102,7 @@
   - `%LOCALAPPDATA%\CheesePlusUpdater\backups`에 최근 5개 백업
   - `robocopy /MIR`로 교체 후 `manifest.json`/`build-info.json` 검증, 실패 시 자동 복원
   - 소스 저장소 루트(`.git`/`src`)는 실수 방지를 위해 거부
-- `tests/buildInfo.test.ts` 8개, `tests/releaseNotes.test.ts` 17개, `tests/followingList.test.ts` 9개, `tests/wheelVolume.test.ts` 21개, `tests/layoutCleanup.test.ts` 17개, `tests/settingModal.test.tsx` 5개, `tests/sidePanel.test.ts` 6개 추가. 전체 테스트 132개.
+- `tests/buildInfo.test.ts` 8개, `tests/releaseNotes.test.ts` 17개, `tests/followingList.test.ts` 9개, `tests/wheelVolume.test.ts` 21개, `tests/layoutCleanup.test.ts` 17개, `tests/settingModal.test.tsx` 5개, `tests/sidePanel.test.ts` 6개, `tests/settingsNav.test.tsx` 4개 추가. 전체 테스트 136개.
 - **한계**: Mac에는 PowerShell이 없어 스크립트 자체를 실행 검증하지 못했다.
   Windows에서 2.0.9 → 2.1.0 첫 업데이트와 2.1.0 → 다음 빌드 자동 재로드를 확인해야 한다.
 
@@ -271,7 +272,7 @@
 - 이번 개편 범위는 **설정 화면과 설정 모달**까지다. 플레이어·채팅에 주입되는
   버튼/모달은 기존 UI를 유지한다.
 - 회귀 테스트 `tests/settingModal.test.tsx` 5개 (열기·dialog 의미·Escape·바깥 클릭·
-  닫기 버튼·리스너 정리·사이드 패널 버튼). 전체 테스트 132개.
+  닫기 버튼·리스너 정리·사이드 패널 버튼). 전체 테스트 136개.
 
 ### Chrome 사이드 패널 (v2.6.0)
 
@@ -289,7 +290,7 @@
 - 사이드 패널 폭에서는 패널 열기 버튼을 CSS로 숨긴다.
 - 회귀 테스트 `tests/sidePanel.test.ts` 6개 (manifest 권한·경로, 현재 창 ID,
   사이드 패널 열기, 미지원 환경, 툴바 아이콘 동작, 팝업 최소 크기 가드).
-  전체 테스트 132개.
+  전체 테스트 136개.
 
 ### 사이드 패널 회귀 수정 (v2.6.1)
 
@@ -302,6 +303,15 @@
   이 때문에 팝업에 `크롬 패널에서 열기` 버튼이 보이지 않았다.
 - macOS Chrome 156에서 툴바 아이콘 → 800×560 팝업, `크롬 패널에서 열기` 표시,
   사이드 패널 360px에서 가로 탭·버튼 숨김을 확인했다. Windows 실사용 확인은 남아 있다.
+
+### 사이드 패널 설정 탭 휠 스크롤 (v2.6.2)
+
+- 최소 폭 사이드 패널에서 가로 탭이 잘릴 때 세로 마우스 휠을 가로 스크롤로 바꾼다.
+  `SettingsNav`의 nav 요소에 non-passive wheel 리스너를 붙이고, 실제 가로 오버플로가
+  있을 때만 `scrollLeft`를 조정한다. 끝에 닿으면 `preventDefault`하지 않는다.
+- 트랙패드 가로 제스처와 Ctrl/Meta+휠(확대)은 브라우저 기본 동작을 유지한다.
+- `overscroll-behavior-x: contain`으로 가로 끝에서 브라우저 뒤로/앞으로 가기 제스처를 막는다.
+- 회귀 테스트 `tests/settingsNav.test.tsx` 4개 (휠 변환·끝 클램프·오버플로 없음·가로 제스처).
 
 ## 4. 실측 조사 결과 (2026-10-26, macOS 크롬)
 
@@ -342,11 +352,12 @@
 5. **녹화·스크린샷·자동 통나무 실사이트 검증** — 아래 7-1, 7-2 절차.
 6. ~~마우스 휠 음량 조절·볼륨 툴팁 Windows 실사용 검증 (v2.4.1)~~ — Windows 확인 완료.
 7. **화면 정리·공지사항 아이콘 Windows 실사용 검증** — 아래 7-6 절차.
-8. **설정 UI·Chrome 사이드 패널 Windows 실사용 확인 (v2.6.1)** — 툴바 아이콘을
+8. **설정 UI·Chrome 사이드 패널 Windows 실사용 확인 (v2.6.2)** — 툴바 아이콘을
    눌렀을 때 800×560 설정 팝업이 열리고 `크롬 패널에서 열기` 버튼이 보이는지 먼저
    확인한다. 이어서 주입 설정 모달, 모든 섹션 스크롤·활성 표시, 새로고침 배너,
    키보드 Escape/바깥 클릭 닫기를 확인한다. 팝업의 `크롬 패널에서 열기`로 사이드
-   패널이 열리고, 좁은 폭에서 상단 탭·설정 행이 깨지지 않는지 확인한다.
+   패널이 열리고, 최소 폭에서 상단 탭이 잘릴 때 마우스 휠로 가로 스크롤되는지
+   확인한다. 설정 행도 깨지지 않아야 한다.
 9. 채팅 필터 → 사이드바 폴더 → 데스크톱 알림.
 
 ## 6. 주요 파일
@@ -396,7 +407,8 @@
 | `tests/wheelVolume.test.ts`                              | 휠 음량 조절·볼륨 툴팁 회귀 테스트 21개        |
 | `tests/layoutCleanup.test.ts`                            | 화면 정리·공지 파싱 회귀 테스트 17개           |
 | `tests/settingModal.test.tsx`                            | 설정 모달·사이드 패널 버튼 테스트 5개          |
-| `tests/sidePanel.test.ts`                                | 사이드 패널 manifest·API 테스트 3개            |
+| `tests/sidePanel.test.ts`                                | 사이드 패널 manifest·API 테스트 6개            |
+| `tests/settingsNav.test.tsx`                             | 설정 탭 휠 가로 스크롤 테스트 4개              |
 | `tests/setup.ts`                                         | Node 26 + Vitest jsdom localStorage 스텁       |
 | `.github/workflows/build-release.yml`                    | main 푸시 시 테스트·빌드 후 latest 릴리스 zip  |
 
@@ -404,7 +416,7 @@
 
 ```sh
 npx --yes yarn@1.22.22 install --frozen-lockfile
-npx --yes yarn@1.22.22 test     # 132/132 통과
+npx --yes yarn@1.22.22 test     # 136/136 통과
 npx --yes yarn@1.22.22 build    # 성공, dist/build-info.json 생성
 npx --yes yarn@1.22.22 lint     # 통과 (--max-warnings 0)
 ```

@@ -82,6 +82,7 @@ function SettingsNav({
   footer,
 }: SettingsNavProps) {
   const [activeId, setActiveId] = useState<string>(items[0]?.id ?? '');
+  const navRef = useRef<HTMLElement>(null);
   // 클릭으로 직접 이동 중일 때는 옵저버가 활성 상태를 덮어쓰지 않도록 잠시 잠금
   const isClickScrolling = useRef(false);
   const clickScrollTimeout = useRef<ReturnType<typeof setTimeout>>();
@@ -137,6 +138,43 @@ function SettingsNav({
     [],
   );
 
+  useEffect(() => {
+    const nav = navRef.current;
+    if (!nav) return;
+
+    /**
+     * 사이드 패널의 가로 탭은 세로 휠을 가로 스크롤로 바꿔야 끝쪽 카테고리를
+     * 볼 수 있다. 실제로 넘치는 가로 탭일 때만 처리하고, 트랙패드 가로
+     * 제스처와 Ctrl/Meta+휠(확대)은 브라우저 기본 동작을 유지한다.
+     */
+    const handleWheel = (event: WheelEvent) => {
+      if (event.ctrlKey || event.metaKey) return;
+      if (nav.scrollWidth <= nav.clientWidth) return;
+      if (Math.abs(event.deltaX) > Math.abs(event.deltaY)) return;
+
+      const delta =
+        event.deltaMode === WheelEvent.DOM_DELTA_LINE
+          ? event.deltaY * 16
+          : event.deltaMode === WheelEvent.DOM_DELTA_PAGE
+            ? event.deltaY * nav.clientWidth
+            : event.deltaY;
+
+      if (delta === 0) return;
+
+      const maxScrollLeft = nav.scrollWidth - nav.clientWidth;
+      const nextScrollLeft = Math.max(0, Math.min(maxScrollLeft, nav.scrollLeft + delta));
+
+      // 이미 끝에 닿았으면 preventDefault 하지 않아 다른 기본 동작을 막지 않는다.
+      if (nextScrollLeft === nav.scrollLeft) return;
+
+      nav.scrollLeft = nextScrollLeft;
+      event.preventDefault();
+    };
+
+    nav.addEventListener('wheel', handleWheel, { passive: false });
+    return () => nav.removeEventListener('wheel', handleWheel);
+  }, []);
+
   const handleClick = (id: string) => {
     const container = scrollContainerRef.current;
     const target = document.getElementById(id);
@@ -154,7 +192,7 @@ function SettingsNav({
   };
 
   return (
-    <nav className="settings-nav" aria-label={title}>
+    <nav ref={navRef} className="settings-nav" aria-label={title}>
       <div className="settings-nav-brand">
         <span className="settings-nav-mark" aria-hidden>
           <svg viewBox="0 0 28 28" fill="none" xmlns="http://www.w3.org/2000/svg">
