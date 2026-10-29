@@ -25,6 +25,7 @@ import {
   LAYOUT_HIDDEN_MENUS,
   LAYOUT_HIDE_CHEATKEY,
   LAYOUT_HIDE_CHEESE,
+  LAYOUT_HIDE_HOME_RECOMMEND,
   LAYOUT_HIDE_STUDIO,
   LAYOUT_WORD_FILTER_CUSTOM,
   LAYOUT_WORD_FILTER_DEFAULTS,
@@ -97,9 +98,47 @@ const addHeader = () => {
 const nav = (sidebar: HTMLElement, name: string) => sidebar.querySelector<HTMLElement>(`[data-test="${name}"]`)!;
 const headerPart = (header: HTMLElement, name: string) => header.querySelector<HTMLElement>(`[data-test="${name}"]`)!;
 
+const addHomeSections = () => {
+  const main = document.createElement('main');
+  main.id = 'layout-body';
+  main.innerHTML = `
+    <section data-test="recommend-content">
+      <div class="_header_15p9d_2"><strong class="_title_15p9d_10">추천콘텐츠</strong></div>
+      <div class="_list_15p9d_20"><a href="/live/1">방송</a></div>
+    </section>
+    <section data-test="recommended-channel">
+      <div class="_header_15p9d_2"><strong class="_title_15p9d_10">이런 채널도 마음에 드실 거예요!</strong></div>
+      <div class="_list_15p9d_20"><a href="/live/2">채널</a></div>
+    </section>
+    <section data-test="manual-group">
+      <div class="_container_1ffmz_1">
+        <div role="tablist">
+          <button type="button" role="tab"><span class="_text_1ffmz_10">다시보기·하이라이트</span><span>동영상 3개</span></button>
+          <button type="button" role="tab"><span class="_text_1ffmz_10">클립</span><span>클립 5개</span></button>
+        </div>
+      </div>
+    </section>
+    <section data-test="manual-group-target">
+      <div class="_container_1ffmz_1">
+        <div role="tablist">
+          <button type="button" role="tab"><span class="_text_1ffmz_10">이런 채널도 마음에 드실거에요!</span><span>LIVE 2개</span></button>
+        </div>
+      </div>
+    </section>
+    <section data-test="other">
+      <div class="_header_15p9d_2"><strong class="_title_15p9d_10">이 방송 어때요?</strong></div>
+      <div class="_list_15p9d_20"><a href="/live/3">방송</a></div>
+    </section>`;
+  document.body.append(main);
+  return main;
+};
+
+const homeSection = (main: HTMLElement, name: string) => main.querySelector<HTMLElement>(`[data-test="${name}"]`)!;
+
 afterEach(() => {
   resetLayoutCleanup();
   document.body.replaceChildren();
+  window.history.replaceState({}, '', '/');
 });
 
 describe('화면 정리 설정 정규화', () => {
@@ -146,6 +185,7 @@ describe('화면 정리 설정 정규화', () => {
       [LAYOUT_HIDE_STUDIO]: true,
       [LAYOUT_HIDE_CHEESE]: true,
       [LAYOUT_HIDE_CHEATKEY]: true,
+      [LAYOUT_HIDE_HOME_RECOMMEND]: true,
       [NOTICE_ICON_ENABLE]: true,
     });
 
@@ -157,6 +197,7 @@ describe('화면 정리 설정 정규화', () => {
     expect(settings.hideStudio).toBe(true);
     expect(settings.hideCheese).toBe(true);
     expect(settings.hideCheatkey).toBe(true);
+    expect(settings.hideHomeRecommend).toBe(true);
     expect(settings.noticeIconEnabled).toBe(true);
   });
 });
@@ -200,6 +241,111 @@ describe('사이드바 숨김', () => {
     expect(nav(sidebar, 'menu-lives').getAttribute(LAYOUT_HIDDEN_ATTR)).toBe('true');
     expect(nav(sidebar, 'menu-clips').getAttribute(LAYOUT_HIDDEN_ATTR)).toBe('true');
     expect(nav(sidebar, 'menu-category').hasAttribute(LAYOUT_HIDDEN_ATTR)).toBe(false);
+  });
+});
+
+describe('홈 추천 섹션 숨김', () => {
+  it('홈에서 제목이 일치하는 섹션만 숨긴다', () => {
+    const main = addHomeSections();
+
+    applyLayoutCleanup(makeSettings({ hideHomeRecommend: true }));
+
+    expect(homeSection(main, 'recommend-content').getAttribute(LAYOUT_HIDDEN_ATTR)).toBe('true');
+    expect(homeSection(main, 'recommended-channel').getAttribute(LAYOUT_HIDDEN_ATTR)).toBe('true');
+    expect(homeSection(main, 'manual-group-target').getAttribute(LAYOUT_HIDDEN_ATTR)).toBe('true');
+    expect(homeSection(main, 'manual-group').hasAttribute(LAYOUT_HIDDEN_ATTR)).toBe(false);
+    expect(homeSection(main, 'other').hasAttribute(LAYOUT_HIDDEN_ATTR)).toBe(false);
+  });
+
+  it('기능이 꺼져 있으면 홈 추천 섹션을 숨기지 않는다', () => {
+    const main = addHomeSections();
+
+    applyLayoutCleanup(makeSettings({ hideHomeRecommend: false }));
+
+    expect(homeSection(main, 'recommend-content').hasAttribute(LAYOUT_HIDDEN_ATTR)).toBe(false);
+    expect(homeSection(main, 'recommended-channel').hasAttribute(LAYOUT_HIDDEN_ATTR)).toBe(false);
+    expect(homeSection(main, 'manual-group-target').hasAttribute(LAYOUT_HIDDEN_ATTR)).toBe(false);
+  });
+
+  it("'거예요' 와 '거에요' 표기를 모두 숨긴다", () => {
+    const main = addHomeSections();
+    const heading = homeSection(main, 'recommended-channel').querySelector('strong')!;
+
+    heading.textContent = '이런 채널도 마음에 드실 거예요!';
+    applyLayoutCleanup(makeSettings({ hideHomeRecommend: true }));
+    expect(homeSection(main, 'recommended-channel').getAttribute(LAYOUT_HIDDEN_ATTR)).toBe('true');
+
+    heading.textContent = '이런 채널도 마음에 드실거에요!';
+    applyLayoutCleanup(makeSettings({ hideHomeRecommend: true }));
+    expect(homeSection(main, 'recommended-channel').getAttribute(LAYOUT_HIDDEN_ATTR)).toBe('true');
+  });
+
+  it('제목의 공백 차이를 무시하고 숨긴다', () => {
+    const main = addHomeSections();
+    homeSection(main, 'recommend-content').querySelector('strong')!.textContent = '  추천 콘텐츠  ';
+
+    applyLayoutCleanup(makeSettings({ hideHomeRecommend: true }));
+
+    expect(homeSection(main, 'recommend-content').getAttribute(LAYOUT_HIDDEN_ATTR)).toBe('true');
+  });
+
+  it('제목이 정확히 일치하지 않으면 숨기지 않는다', () => {
+    const main = addHomeSections();
+    homeSection(main, 'recommend-content').querySelector('strong')!.textContent = '추천콘텐츠 모음';
+
+    applyLayoutCleanup(makeSettings({ hideHomeRecommend: true }));
+
+    expect(homeSection(main, 'recommend-content').hasAttribute(LAYOUT_HIDDEN_ATTR)).toBe(false);
+  });
+
+  it('홈 최상위 경로가 아니면 숨기지 않는다', () => {
+    const main = addHomeSections();
+    window.history.replaceState({}, '', '/lives');
+
+    applyLayoutCleanup(makeSettings({ hideHomeRecommend: true }));
+
+    expect(homeSection(main, 'recommend-content').hasAttribute(LAYOUT_HIDDEN_ATTR)).toBe(false);
+    expect(homeSection(main, 'recommended-channel').hasAttribute(LAYOUT_HIDDEN_ATTR)).toBe(false);
+
+    window.history.replaceState({}, '', '/');
+    applyLayoutCleanup(makeSettings({ hideHomeRecommend: true }));
+    expect(homeSection(main, 'recommend-content').getAttribute(LAYOUT_HIDDEN_ATTR)).toBe('true');
+  });
+
+  it('SPA 재렌더로 섹션이 교체되어도 다시 숨긴다', () => {
+    const main = addHomeSections();
+    applyLayoutCleanup(makeSettings({ hideHomeRecommend: true }));
+
+    const oldSection = homeSection(main, 'recommend-content');
+    const replacement = oldSection.cloneNode(true) as HTMLElement;
+    replacement.removeAttribute(LAYOUT_HIDDEN_ATTR);
+    oldSection.replaceWith(replacement);
+    expect(replacement.hasAttribute(LAYOUT_HIDDEN_ATTR)).toBe(false);
+
+    applyLayoutCleanup(makeSettings({ hideHomeRecommend: true }));
+
+    expect(replacement.getAttribute(LAYOUT_HIDDEN_ATTR)).toBe('true');
+  });
+
+  it('제목이 없는 수동 추천 그룹은 탭 이름으로 숨긴다', () => {
+    const main = addHomeSections();
+
+    applyLayoutCleanup(makeSettings({ hideHomeRecommend: true }));
+
+    expect(homeSection(main, 'manual-group-target').getAttribute(LAYOUT_HIDDEN_ATTR)).toBe('true');
+    expect(homeSection(main, 'manual-group').hasAttribute(LAYOUT_HIDDEN_ATTR)).toBe(false);
+  });
+
+  it('다른 제목이 있는 섹션은 탭 이름만으로 숨기지 않는다', () => {
+    const main = addHomeSections();
+    homeSection(main, 'manual-group-target').insertAdjacentHTML(
+      'afterbegin',
+      '<div class="_header_15p9d_2"><strong class="_title_15p9d_10">다른 추천</strong></div>',
+    );
+
+    applyLayoutCleanup(makeSettings({ hideHomeRecommend: true }));
+
+    expect(homeSection(main, 'manual-group-target').hasAttribute(LAYOUT_HIDDEN_ATTR)).toBe(false);
   });
 });
 

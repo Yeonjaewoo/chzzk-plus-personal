@@ -29,6 +29,15 @@ export type LayoutDefaultKeyword = (typeof LAYOUT_DEFAULT_KEYWORDS)[number];
 
 export const LAYOUT_MAX_CUSTOM_KEYWORDS = 20;
 
+// 홈 화면에서 숨길 개인화 추천 섹션 제목.
+// 치지직이 서버에서 내려주는 slotTitle 이므로 제목이 바뀌면 이 목록도 갱신한다.
+// '이런 채널도 마음에 드실 거예요!' 는 실제 서버 표기이고, '거에요' 는 사용자 표기 폴백이다.
+export const LAYOUT_HOME_HIDDEN_SECTION_TITLES = [
+  '추천콘텐츠',
+  '이런 채널도 마음에 드실 거예요!',
+  '이런 채널도 마음에 드실거에요!',
+] as const;
+
 export const CHZZK_NOTICE_PAGE_URL = 'https://notice.naver.com/notices/CHZZK';
 export const CHZZK_NOTICE_API_URL =
   'https://notice.naver.com/api/v1/services/CHZZK/notices?page=1&pageSize=8&newNoticeHour=168&noticePriority=ALL';

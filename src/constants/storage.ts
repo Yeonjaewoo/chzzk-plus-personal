@@ -214,4 +214,5 @@ export const LAYOUT_HIDDEN_HEADER_TABS = 'czp-layout-hidden-header-tabs';
 export const LAYOUT_HIDE_STUDIO = 'czp-layout-hide-studio';
 export const LAYOUT_HIDE_CHEESE = 'czp-layout-hide-cheese';
 export const LAYOUT_HIDE_CHEATKEY = 'czp-layout-hide-cheatkey';
+export const LAYOUT_HIDE_HOME_RECOMMEND = 'czp-layout-hide-home-recommend';
 export const NOTICE_ICON_ENABLE = 'czp-notice-icon-enable';

@@ -31,6 +31,7 @@ import {
   LAYOUT_HIDE_STUDIO,
   LAYOUT_HIDE_CHEESE,
   LAYOUT_HIDE_CHEATKEY,
+  LAYOUT_HIDE_HOME_RECOMMEND,
   NOTICE_ICON_ENABLE,
 } from './constants/storage';
 import { LAYOUT_DEFAULT_KEYWORDS } from './constants/layout';
@@ -84,6 +85,7 @@ const defaultValues: Record<string, unknown> = {
   [LAYOUT_HIDE_STUDIO]: false,
   [LAYOUT_HIDE_CHEESE]: false,
   [LAYOUT_HIDE_CHEATKEY]: false,
+  [LAYOUT_HIDE_HOME_RECOMMEND]: false,
   [NOTICE_ICON_ENABLE]: false,
 };
 

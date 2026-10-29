@@ -13,6 +13,7 @@ import {
   LAYOUT_HIDDEN_MENUS,
   LAYOUT_HIDE_CHEATKEY,
   LAYOUT_HIDE_CHEESE,
+  LAYOUT_HIDE_HOME_RECOMMEND,
   LAYOUT_HIDE_STUDIO,
   LAYOUT_WORD_FILTER_CUSTOM,
   LAYOUT_WORD_FILTER_DEFAULTS,
@@ -91,6 +92,7 @@ export interface LayoutCleanupSettings {
   hideStudio: boolean;
   hideCheese: boolean;
   hideCheatkey: boolean;
+  hideHomeRecommend: boolean;
   noticeIconEnabled: boolean;
 }
 
@@ -103,6 +105,7 @@ export const DEFAULT_LAYOUT_CLEANUP_SETTINGS: LayoutCleanupSettings = {
   hideStudio: false,
   hideCheese: false,
   hideCheatkey: false,
+  hideHomeRecommend: false,
   noticeIconEnabled: false,
 };
 
@@ -115,6 +118,7 @@ export const LAYOUT_CLEANUP_STORAGE_KEYS = [
   LAYOUT_HIDE_STUDIO,
   LAYOUT_HIDE_CHEESE,
   LAYOUT_HIDE_CHEATKEY,
+  LAYOUT_HIDE_HOME_RECOMMEND,
   NOTICE_ICON_ENABLE,
 ] as const;
 
@@ -137,6 +141,7 @@ export const normalizeLayoutCleanupSettings = (value: Record<string, unknown>): 
     hideStudio: readBoolean(value[LAYOUT_HIDE_STUDIO]),
     hideCheese: readBoolean(value[LAYOUT_HIDE_CHEESE]),
     hideCheatkey: readBoolean(value[LAYOUT_HIDE_CHEATKEY]),
+    hideHomeRecommend: readBoolean(value[LAYOUT_HIDE_HOME_RECOMMEND]),
     noticeIconEnabled: readBoolean(value[NOTICE_ICON_ENABLE]),
   };
 };

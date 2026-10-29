@@ -3,6 +3,7 @@
  *
  * - 사이드바 섹션 제목에 포함된 키워드로 섹션을 숨긴다.
  * - 사이드바 상단 메뉴 / 헤더 주제 탭 / 스튜디오·치즈·치트키 버튼을 숨긴다.
+ * - 홈 화면의 개인화 추천 섹션을 제목으로 찾아 숨긴다.
  * - 알림 버튼 오른쪽에 공지사항 아이콘을 추가하고, 최근 공지를 드롭다운으로 보여준다.
  *
  * 치지직은 SPA 전환과 자동 새로고침 때 DOM 을 다시 그린다. 이 모듈은 content.tsx 의
@@ -14,6 +15,7 @@ import {
   CHZZK_NOTICE_API_URL,
   CHZZK_NOTICE_PAGE_URL,
   LAYOUT_HEADER_TAB_OPTIONS,
+  LAYOUT_HOME_HIDDEN_SECTION_TITLES,
   LAYOUT_MENU_OPTIONS,
   type LayoutHeaderTabKey,
   type LayoutMenuKey,
@@ -24,6 +26,7 @@ import {
   getActiveLayoutKeywords,
   matchesLayoutKeyword,
   normalizeLayoutCleanupSettings,
+  normalizeLayoutText,
   type LayoutCleanupSettings,
 } from '../utils/layoutCleanup';
 import { parseNoticeResponse, type ChzzkNotice } from '../utils/notice';
@@ -40,6 +43,10 @@ const NOTICE_CACHE_TTL = 5 * 60 * 1000;
 const CHEATKEY_URL = 'https://game.naver.com/profile#cheat_key';
 const CHEESE_URL = 'https://game.naver.com/profile#cash';
 const STUDIO_LINK_SELECTOR = '#header a[href^="https://studio.chzzk.naver.com/"]';
+const HOME_SECTION_ROOT_SELECTORS = ['#layout-body', 'main'] as const;
+const HOME_HIDDEN_SECTION_TITLE_KEYS = new Set(
+  LAYOUT_HOME_HIDDEN_SECTION_TITLES.map(title => normalizeLayoutText(title)),
+);
 
 const MEGAPHONE_SVG = `
 <svg xmlns="http://www.w3.org/2000/svg" width="28" height="28" viewBox="0 0 28 28" fill="none" aria-hidden="true">
@@ -362,6 +369,82 @@ const applyHeaderButtonHiding = (current: LayoutCleanupSettings): void => {
   }
 };
 
+const isHomeRootPath = (): boolean => {
+  const pathname = location.pathname.replace(/\/+$/, '') || '/';
+  return pathname === '/';
+};
+
+const getHomeSectionRoot = (): ParentNode | null => {
+  for (const selector of HOME_SECTION_ROOT_SELECTORS) {
+    const root = document.querySelector<HTMLElement>(selector);
+    if (root) return root;
+  }
+  return null;
+};
+
+const getSectionHeadingTexts = (section: Element): string[] => {
+  const labels: string[] = [];
+
+  // 표준 홈 섹션은 section > div(header) > strong(title) 구조다.
+  for (const child of Array.from(section.children)) {
+    if (!(child instanceof HTMLElement) || child.tagName !== 'DIV') continue;
+
+    for (const heading of Array.from(child.children)) {
+      if (!['STRONG', 'H1', 'H2', 'H3'].includes(heading.tagName)) continue;
+      const text = heading.textContent?.replace(/\s+/g, ' ').trim();
+      if (text) labels.push(text);
+    }
+  }
+
+  return labels;
+};
+
+const getSectionAriaLabel = (section: Element): string => {
+  return section.getAttribute('aria-label')?.replace(/\s+/g, ' ').trim() ?? '';
+};
+
+const getSectionTabTexts = (section: Element): string[] => {
+  const labels: string[] = [];
+
+  // 수동 추천 그룹은 제목 없이 role="tab" 버튼의 span 에 그룹 이름을 표시한다.
+  for (const tab of Array.from(section.querySelectorAll<HTMLElement>('[role="tab"]'))) {
+    if (tab.closest('section') !== section) continue;
+
+    for (const child of Array.from(tab.children)) {
+      if (child.tagName !== 'SPAN') continue;
+      const text = child.textContent?.replace(/\s+/g, ' ').trim();
+      if (text) labels.push(text);
+    }
+  }
+
+  return labels;
+};
+
+const matchesHomeHiddenSectionTitle = (text: string): boolean => {
+  return HOME_HIDDEN_SECTION_TITLE_KEYS.has(normalizeLayoutText(text));
+};
+
+const applyHomeSectionHiding = (): void => {
+  // 개인화 추천 섹션은 홈 최상위 경로에서만 숨긴다.
+  if (!isHomeRootPath()) return;
+
+  const root = getHomeSectionRoot();
+  if (!root) return;
+
+  for (const section of Array.from(root.querySelectorAll<HTMLElement>('section'))) {
+    const headingTexts = getSectionHeadingTexts(section);
+    const ariaLabel = getSectionAriaLabel(section);
+    const matchesHeading =
+      (ariaLabel !== '' && matchesHomeHiddenSectionTitle(ariaLabel)) ||
+      headingTexts.some(matchesHomeHiddenSectionTitle);
+
+    // 제목이 있는 섹션은 제목만 신뢰한다. 탭 이름만으로 다른 콘텐츠를 통째로 숨기지 않는다.
+    const matchesTab = headingTexts.length === 0 && getSectionTabTexts(section).some(matchesHomeHiddenSectionTitle);
+
+    if (matchesHeading || matchesTab) hideElement(section);
+  }
+};
+
 interface NoticeSlot {
   parent: Element;
   /** 이 엘리먼트 뒤에 넣는다. (알림 버튼) */
@@ -672,6 +755,7 @@ export const refreshLayoutCleanup = (): void => {
   applySidebarMenuHiding(settings.hiddenMenus);
   applyHeaderTabHiding(settings.hiddenHeaderTabs);
   applyHeaderButtonHiding(settings);
+  if (settings.hideHomeRecommend) applyHomeSectionHiding();
   refreshNoticeIcon();
 };
 

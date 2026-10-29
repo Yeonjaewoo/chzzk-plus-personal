@@ -1,7 +1,7 @@
 # 작업 인계 노트 (Handoff)
 
 새 세션/새 PC에서 이어서 작업할 때 이 파일부터 읽는다.
-최종 갱신: 2026-10-29
+최종 갱신: 2026-10-30
 
 ## 1. 프로젝트
 
@@ -9,7 +9,7 @@
 - 저장소: `https://github.com/Yeonjaewoo/chzzk-plus-personal` (**private**)
 - `origin` = 내 저장소, `upstream` = `kyechan99/chzzk-plus` (MIT, 원작자 표기 유지)
 - 기준 버전: 업스트림 v2.0.8 (`fb3f219`)
-- 현재 버전: v2.7.0 (macOS 자동 업데이터 + GRID 우회 토글)
+- 현재 버전: v2.8.0 (홈 추천 섹션 숨김)
 
 ## 2. 확정 요구사항
 
@@ -23,7 +23,7 @@
 | 추가 1순위 | 시작 화질 고정                          | 구현 완료, 확장 설치 상태 확인 대기 |
 | 추가 1순위 | 마우스 휠 음량 조절                     | 구현 완료, Windows 실사용 확인      |
 | 추가 1순위 | Chrome 사이드 패널                      | 구현 완료, Windows 실사용 검증 대기 |
-| 추가 1순위 | 화면 정리 (사이드바·헤더 숨김)          | 구현 완료, Windows 실사용 검증 대기 |
+| 추가 1순위 | 화면 정리 (사이드바·헤더·홈 추천 숨김)  | 구현 완료, Windows 실사용 검증 대기 |
 | 추가 1순위 | 공지사항 아이콘                         | 구현 완료, Windows 실사용 검증 대기 |
 | 추가 1순위 | 채팅 필터, 사이드바 폴더, 데스크톱 알림 | 예정                                |
 
@@ -56,6 +56,7 @@
 | (v2.6.1)  | 툴바 아이콘 팝업 복구 + 패널 버튼 표시 수정       |
 | (v2.6.2)  | 사이드 패널 설정 탭 마우스 휠 가로 스크롤         |
 | (v2.7.0)  | macOS 자동 업데이터 + GRID 우회 토글              |
+| (v2.8.0)  | 홈 추천 섹션 숨김                                 |
 
 ### 릴리스 zip 자동화 (`.github/workflows/build-release.yml`)
 
@@ -103,7 +104,7 @@
   - `%LOCALAPPDATA%\CheesePlusUpdater\backups`에 최근 5개 백업
   - `robocopy /MIR`로 교체 후 `manifest.json`/`build-info.json` 검증, 실패 시 자동 복원
   - 소스 저장소 루트(`.git`/`src`)는 실수 방지를 위해 거부
-- `tests/buildInfo.test.ts` 8개, `tests/releaseNotes.test.ts` 17개, `tests/followingList.test.ts` 9개, `tests/wheelVolume.test.ts` 21개, `tests/layoutCleanup.test.ts` 17개, `tests/settingModal.test.tsx` 5개, `tests/sidePanel.test.ts` 6개, `tests/settingsNav.test.tsx` 4개, `tests/adSkipLoader.test.ts` 5개 추가. 전체 테스트 144개.
+- `tests/buildInfo.test.ts` 8개, `tests/releaseNotes.test.ts` 17개, `tests/followingList.test.ts` 9개, `tests/wheelVolume.test.ts` 21개, `tests/layoutCleanup.test.ts` 26개, `tests/settingModal.test.tsx` 5개, `tests/sidePanel.test.ts` 6개, `tests/settingsNav.test.tsx` 4개, `tests/adSkipLoader.test.ts` 5개 추가. 전체 테스트 153개.
 - macOS 업데이터 `scripts/update-extension.sh` + `.command`:
   - Chrome/Chrome Beta/Edge/Whale 프로필의 `Preferences`/`Secure Preferences`에서 `location=4` 확장 폴더 탐지
   - `gh release download` 또는 GitHub API(`GH_TOKEN`/`GITHUB_TOKEN`)로 latest zip 다운로드
@@ -235,7 +236,7 @@
 ### 화면 정리 (`src/feature/layoutCleanup.ts`)
 
 - 설정 → **화면 정리**에 사이드바 단어 필터, 기본 메뉴 숨김, 헤더 탭 숨김,
-  스튜디오·치즈·치트키 버튼 숨김, 공지사항 아이콘을 추가. 숨김 기능은 모두 기본 OFF.
+  스튜디오·치즈·치트키 버튼 숨김, 홈 추천 섹션 숨김, 공지사항 아이콘을 추가. 숨김 기능은 모두 기본 OFF.
 - **사이드바 단어 필터**: 섹션 제목(또는 `aria-label`)에 키워드가 포함되면 섹션 전체를 숨긴다.
   기본 키워드는 `인기 카테고리`, `방송 일정`, `파트너`, `서비스 바로가기`이며 기능이 꺼져 있어도
   체크된 상태로 준비된다. 직접 추가 키워드는 최대 20개, 공백·대소문자 차이는 무시한다.
@@ -245,6 +246,11 @@
   숨기고, 설정 UI에는 `전체 선택`/`전체 해제` 버튼이 있다.
 - **헤더 버튼 숨김**: 스튜디오는 `studio.chzzk.naver.com` 링크의 감싸개, 치즈·치트키는
   `game.naver.com/profile#cash`/`#cheat_key` 링크의 감싸개를 숨긴다. 각각 독립 토글.
+- **홈 추천 섹션 숨김**: 기본 OFF. 홈 최상위 경로(`/`)에서만 동작하고, `#layout-body`(없으면 `main`)
+  아래 섹션을 찾아 제목이 `추천콘텐츠`, `이런 채널도 마음에 드실 거예요!`와 정확히 일치하면 섹션 전체를
+  숨긴다. 공백 차이는 무시하지만 부분 일치는 허용하지 않는다. 표준 섹션은
+  `section > div > strong` 제목을, 제목이 없는 수동 추천 그룹은 `role="tab"` 버튼의 `span` 이름을
+  사용한다. 다른 제목이 있는 섹션은 탭 이름만으로 숨기지 않는다.
 - 숨김 표시는 `data-czp-layout-hidden="true"` + 전용 `<style>`의 `display: none !important`.
   content observer 의 `attributeFilter`에 포함되지 않아 재조정 루프를 만들지 않는다.
 - **공지사항 아이콘**: 기본 OFF. 알림 버튼 오른쪽, 치트키 버튼 앞에 확성기 아이콘을 넣는다.
@@ -255,7 +261,7 @@
   5분 캐시, 실패 시 `다시 시도`, 바깥 클릭·ESC 닫기, 스크롤·리사이즈 시 위치 재계산.
 - SPA 전환과 자동 새로고침 후 `content.tsx` → `refreshLayoutCleanup()`이 마커를 지우고 다시 적용한다.
   사이드바/헤더가 다시 그려져도 중복 아이콘·리스너 없이 재사용한다.
-- 회귀 테스트 `tests/layoutCleanup.test.ts` 17개.
+- 회귀 테스트 `tests/layoutCleanup.test.ts` 26개.
 
 ### 설정 UI 개편 (`src/App.tsx`, `src/App.css`)
 
@@ -403,7 +409,11 @@
    Chrome 프로필 탐지, 백업·교체·검증, 1분 내 자동 재로드를 확인한다.
 10. **GRID 우회 토글 Windows/macOS 확인 (v2.7.0)** — Mac에서 GRID 우회를 끄고 광고 차단이
     유지되는지, Windows에서 GRID 우회를 켜고 1080p가 재생되는지 확인한다.
-11. 채팅 필터 → 사이드바 폴더 → 데스크톱 알림.
+11. **홈 추천 섹션 숨김 확인 (v2.8.0)** — 설정 ON 후 홈(`/`)에서 `추천콘텐츠`와
+    `이런 채널도 마음에 드실 거예요!` 섹션이 사라지는지, `/lives`·`/category` 등 다른 경로와
+    `이 방송 어때요?`/`인기 클립` 섹션은 그대로인지 확인한다. SPA로 홈에 돌아왔을 때도
+    다시 숨겨져야 한다.
+12. 채팅 필터 → 사이드바 폴더 → 데스크톱 알림.
 
 ## 6. 주요 파일
 
@@ -426,10 +436,10 @@
 | `src/utils/quality.ts`                                   | 화질 페이로드, 원본 백업·복원                  |
 | `src/feature/followingList.ts`                           | 팔로잉 자동 펼침·오프라인 채널 숨김            |
 | `src/feature/wheelVolume.ts`                             | 플레이어 마우스 휠 음량 조절·볼륨 툴팁         |
-| `src/feature/layoutCleanup.ts`                           | 화면 정리·공지사항 아이콘·드롭다운             |
+| `src/feature/layoutCleanup.ts`                           | 화면 정리·홈 추천·공지 아이콘·드롭다운         |
 | `src/utils/layoutCleanup.ts`                             | 화면 정리 설정 정규화·키워드 매칭              |
 | `src/utils/notice.ts`                                    | 공지 API 응답 검증·URL 안전화·날짜 포맷        |
-| `src/constants/layout.ts`                                | 메뉴/탭/키워드/공지 API 상수                   |
+| `src/constants/layout.ts`                                | 메뉴/탭/키워드/홈 추천/공지 API 상수           |
 | `src/components/layoutCleanup/LayoutCleanupSettings.tsx` | 화면 정리 설정 UI                              |
 | `src/utils/sidebar.ts`                                   | 팔로잉 nav 탐색, 채널/라이브 판별              |
 | `src/constants/storage.ts`                               | 설정 키 (`AD_SKIP_ENABLE` 등)                  |
@@ -454,7 +464,7 @@
 | `tests/quality.test.ts`                                  | 화질 정규화·백업/복원 회귀 테스트 8개          |
 | `tests/followingList.test.ts`                            | 팔로잉 목록 정리 회귀 테스트 9개               |
 | `tests/wheelVolume.test.ts`                              | 휠 음량 조절·볼륨 툴팁 회귀 테스트 21개        |
-| `tests/layoutCleanup.test.ts`                            | 화면 정리·공지 파싱 회귀 테스트 17개           |
+| `tests/layoutCleanup.test.ts`                            | 화면 정리·홈 추천·공지 회귀 테스트 26개        |
 | `tests/settingModal.test.tsx`                            | 설정 모달·사이드 패널 버튼 테스트 5개          |
 | `tests/sidePanel.test.ts`                                | 사이드 패널 manifest·API 테스트 6개            |
 | `tests/settingsNav.test.tsx`                             | 설정 탭 휠 가로 스크롤 테스트 4개              |

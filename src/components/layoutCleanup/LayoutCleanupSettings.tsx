@@ -17,6 +17,7 @@ import {
   LAYOUT_HIDDEN_MENUS,
   LAYOUT_HIDE_CHEATKEY,
   LAYOUT_HIDE_CHEESE,
+  LAYOUT_HIDE_HOME_RECOMMEND,
   LAYOUT_HIDE_STUDIO,
   LAYOUT_WORD_FILTER_CUSTOM,
   LAYOUT_WORD_FILTER_DEFAULTS,
@@ -77,6 +78,7 @@ const LayoutCleanupSettings = () => {
   const [hideStudio, setHideStudio] = useState(false);
   const [hideCheese, setHideCheese] = useState(false);
   const [hideCheatkey, setHideCheatkey] = useState(false);
+  const [hideHomeRecommend, setHideHomeRecommend] = useState(false);
   const [noticeIconEnabled, setNoticeIconEnabled] = useState(false);
   const [newKeyword, setNewKeyword] = useState('');
 
@@ -91,6 +93,7 @@ const LayoutCleanupSettings = () => {
       setHideStudio(next.hideStudio);
       setHideCheese(next.hideCheese);
       setHideCheatkey(next.hideCheatkey);
+      setHideHomeRecommend(next.hideHomeRecommend);
       setNoticeIconEnabled(next.noticeIconEnabled);
     });
   }, []);
@@ -316,6 +319,14 @@ const LayoutCleanupSettings = () => {
             />
           </div>
         </div>
+
+        <ToggleRow
+          id={LAYOUT_HIDE_HOME_RECOMMEND}
+          title="홈 추천 섹션 숨김"
+          description="홈 화면의 '추천콘텐츠'와 '이런 채널도 마음에 드실 거예요!' 섹션을 숨깁니다"
+          checked={hideHomeRecommend}
+          onChange={() => toggleBoolean(LAYOUT_HIDE_HOME_RECOMMEND, hideHomeRecommend, setHideHomeRecommend)}
+        />
 
         <ToggleRow
           id={NOTICE_ICON_ENABLE}
