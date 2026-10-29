@@ -56,6 +56,7 @@ import {
   FOLLOWING_AUTO_EXPAND,
   FOLLOWING_HIDE_OFFLINE,
   FOLLOWING_REFRESH_ENABLE,
+  GRID_BYPASS_ENABLE,
   GUARD_ENALBE,
   MESSAGE_PIN_ENABLE,
   MESSAGE_PIN_USERS,
@@ -666,6 +667,14 @@ function App({ showSidePanelButton = false }: AppProps) {
                 <p className="menu-title">광고 차단</p>
                 <p className="menu-desc">생방송·다시보기의 프리롤/미드롤 광고를 건너뜁니다</p>
                 <p className="menu-desc">페이지 요청을 가로채 광고 응답을 무효화합니다</p>
+              </div>
+            </Checkbox>
+
+            <Checkbox id={GRID_BYPASS_ENABLE}>
+              <div className="menu">
+                <p className="menu-title">GRID 우회</p>
+                <p className="menu-desc">P2P 그리드 대신 직접 CDN으로 재생합니다</p>
+                <p className="menu-desc">Windows 1080p GRID 팝업 우회 · Mac에서는 필요 없으면 끄세요</p>
               </div>
             </Checkbox>
 

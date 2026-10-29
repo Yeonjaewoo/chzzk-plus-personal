@@ -125,6 +125,9 @@ describe('renderVersionNotes', () => {
     expect(notes).toContain('### 📝 문서');
     expect(notes).toContain('### 🔧 기타');
     expect(notes).toContain('자동 업데이트 추가');
+    expect(notes).toContain('자동 업데이트 (Windows)');
+    expect(notes).toContain('자동 업데이트 (macOS)');
+    expect(notes).toContain('update-extension-macos.zip');
     expect(notes).toContain('https://github.com/Yeonjaewoo/chzzk-plus-personal/commit/1111111aaaa');
     expect(notes).toContain('https://github.com/Yeonjaewoo/chzzk-plus-personal/compare/v2.0.9...abcdef1234567890');
   });

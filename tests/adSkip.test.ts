@@ -72,6 +72,8 @@ const jsonResponse = (value: unknown) =>
 type AdSkipApi = {
   setEnabled: (value: boolean) => void;
   isEnabled: () => boolean;
+  setGridBypass: (value: boolean) => void;
+  isGridBypassEnabled: () => boolean;
   hits: () => Array<{ label: string; url: string }>;
   rules: () => string[];
   stats: () => Record<string, number>;
@@ -208,8 +210,9 @@ describe('광고 차단 스크립트', () => {
     expect(playback.media[0].encodingTrack[0].path).toBe('https://nvelop-livecloud.pstatic.net/live/1080p.m3u8');
   });
 
-  it('설정을 끄면 JSON.parse 재작성도 멈춘다', () => {
+  it('광고 차단과 GRID 우회를 모두 끄면 JSON.parse 재작성도 멈춘다', () => {
     adSkip().setEnabled(false);
+    adSkip().setGridBypass(false);
     const raw = JSON.stringify({
       content: {
         livePlaybackJson: JSON.stringify({ media: [{ encodingTrack: [{ p2pPath: '/p2p/x' }] }] }),
@@ -218,6 +221,91 @@ describe('광고 차단 스크립트', () => {
 
     const parsed = JSON.parse(raw);
     expect(parsed.content.livePlaybackJson).toContain('p2pPath');
+  });
+
+  it('GRID 우회만 끄면 JSON.parse 의 P2P 재작성을 멈춘다', () => {
+    adSkip().setGridBypass(false);
+    const raw = JSON.stringify({
+      content: {
+        livePlaybackJson: JSON.stringify({ media: [{ encodingTrack: [{ p2pPath: '/p2p/x' }] }] }),
+      },
+    });
+
+    const parsed = JSON.parse(raw);
+    expect(parsed.content.livePlaybackJson).toContain('p2pPath');
+  });
+
+  it('GRID 우회를 끄면 광고 재작성은 유지하고 P2P 정보는 보존한다', async () => {
+    const directUrl = 'https://nvelop-livecloud.pstatic.net/live/1080p.m3u8?max-bitrate=6000000';
+    const p2pPath = p2pPathFor(directUrl);
+    adSkip().setGridBypass(false);
+    fetchMock.mockResolvedValue(
+      jsonResponse({
+        content: {
+          videoAdScheduleId: 'ad-1',
+          adBreaks: [{ id: 1 }],
+          livePlaybackJson: JSON.stringify({
+            media: [
+              {
+                encodingTrack: [
+                  {
+                    path: 'https://nvelop-livecloud.pstatic.net/track/1080p.m3u8?max-bitrate=6000000',
+                    p2pPath,
+                    p2pPathUrlEncoding: 'base64',
+                  },
+                ],
+              },
+            ],
+          }),
+        },
+      }),
+    );
+
+    const response = await window.fetch('https://api.chzzk.naver.com/service/v1/chzzk/t/abc');
+    const body = await (response as unknown as TestResponse).json();
+    const playback = JSON.parse(body.content.livePlaybackJson);
+
+    expect(body.content.videoAdScheduleId).toBeUndefined();
+    expect(body.content.adBreaks).toEqual([]);
+    expect(playback.media[0].encodingTrack[0].path).toContain('max-bitrate=6000000');
+    expect(playback.media[0].encodingTrack[0].p2pPath).toBe(p2pPath);
+    expect(playback.media[0].encodingTrack[0].p2pPathUrlEncoding).toBe('base64');
+  });
+
+  it('광고 차단을 끄고 GRID 우회를 켜면 P2P 재작성은 유지한다', async () => {
+    const directUrl = 'https://nvelop-livecloud.pstatic.net/live/1080p.m3u8?max-bitrate=6000000';
+    const p2pPath = p2pPathFor(directUrl);
+    adSkip().setEnabled(false);
+    adSkip().setGridBypass(true);
+    fetchMock.mockResolvedValue(
+      jsonResponse({
+        content: {
+          videoAdScheduleId: 'ad-1',
+          adBreaks: [{ id: 1 }],
+          livePlaybackJson: JSON.stringify({
+            media: [
+              {
+                encodingTrack: [
+                  {
+                    path: 'https://nvelop-livecloud.pstatic.net/track/1080p.m3u8?max-bitrate=6000000',
+                    p2pPath,
+                  },
+                ],
+              },
+            ],
+          }),
+        },
+      }),
+    );
+
+    const response = await window.fetch('https://api.chzzk.naver.com/service/v1/chzzk/t/abc');
+    const body = await (response as unknown as TestResponse).json();
+    const playback = JSON.parse(body.content.livePlaybackJson);
+
+    expect(body.content.videoAdScheduleId).toBe('ad-1');
+    expect(body.content.adBreaks).toEqual([{ id: 1 }]);
+    expect(playback.media[0].encodingTrack[0].path).toBe('https://nvelop-livecloud.pstatic.net/live/1080p.m3u8');
+    expect(playback.media[0].encodingTrack[0].p2pPath).toBeUndefined();
   });
 
   it('service/t 복호화 평문의 광고 스케줄과 P2P 정보를 재작성한다', async () => {
@@ -323,22 +411,25 @@ describe('광고 차단 스크립트', () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
-  it('설정을 끄면 원본 요청을 그대로 통과시킨다', async () => {
+  it('광고 차단과 GRID 우회를 모두 끄면 원본 요청을 그대로 통과시킨다', async () => {
     fetchMock.mockResolvedValue(jsonResponse({ content: { skipPreRollAd: false, dab: true } }));
     adSkip().setEnabled(false);
+    adSkip().setGridBypass(false);
 
     const response = await window.fetch('https://api.chzzk.naver.com/service/v1/live-detail');
     const body = await (response as unknown as TestResponse).json();
 
     expect(adSkip().isEnabled()).toBe(false);
+    expect(adSkip().isGridBypassEnabled()).toBe(false);
     expect(body.content).toEqual({ skipPreRollAd: false, dab: true });
   });
 
-  it('postMessage 로 설정을 바꿀 수 있다', async () => {
-    window.postMessage({ source: 'czp-ad-skip', enabled: false }, '*');
+  it('postMessage 로 광고 차단과 GRID 우회를 각각 바꿀 수 있다', async () => {
+    window.postMessage({ source: 'czp-ad-skip', enabled: false, gridBypass: false }, '*');
     await new Promise(resolve => setTimeout(resolve, 0));
 
     expect(adSkip().isEnabled()).toBe(false);
+    expect(adSkip().isGridBypassEnabled()).toBe(false);
     expect(document.documentElement.getAttribute('data-czp-ad-skip')).toBe('off');
   });
 
@@ -475,6 +566,8 @@ describe('광고 차단 스크립트', () => {
     const data = JSON.parse(diagnose());
 
     expect(typeof data.platform).toBe('string');
+    expect(data.adSkip.enabled).toBe(true);
+    expect(data.adSkip.gridBypass).toBe(true);
     expect(data.adSkip.rules).toHaveLength(7);
     expect(data.adSkip.stats.networkRewrites).toBeGreaterThan(0);
     expect(data.captured).toHaveLength(1);

@@ -1,7 +1,7 @@
 # 작업 인계 노트 (Handoff)
 
 새 세션/새 PC에서 이어서 작업할 때 이 파일부터 읽는다.
-최종 갱신: 2026-10-28
+최종 갱신: 2026-10-29
 
 ## 1. 프로젝트
 
@@ -9,7 +9,7 @@
 - 저장소: `https://github.com/Yeonjaewoo/chzzk-plus-personal` (**private**)
 - `origin` = 내 저장소, `upstream` = `kyechan99/chzzk-plus` (MIT, 원작자 표기 유지)
 - 기준 버전: 업스트림 v2.0.8 (`fb3f219`)
-- 현재 버전: v2.6.2 (사이드 패널 설정 탭 휠 스크롤)
+- 현재 버전: v2.7.0 (macOS 자동 업데이터 + GRID 우회 토글)
 
 ## 2. 확정 요구사항
 
@@ -55,6 +55,7 @@
 | (v2.6.0)  | Chrome 사이드 패널에서 설정 열기                  |
 | (v2.6.1)  | 툴바 아이콘 팝업 복구 + 패널 버튼 표시 수정       |
 | (v2.6.2)  | 사이드 패널 설정 탭 마우스 휠 가로 스크롤         |
+| (v2.7.0)  | macOS 자동 업데이터 + GRID 우회 토글              |
 
 ### 릴리스 zip 자동화 (`.github/workflows/build-release.yml`)
 
@@ -71,7 +72,7 @@
   `chrome://extensions`에 로드하면 된다. Git·Node 설치가 필요 없다.
 - 비공개 저장소라서 GitHub 로그인이 필요하다. `workflow_dispatch`로 수동 실행할 수도 있다.
 - 버전 릴리스와 `latest` 릴리스 모두 zip과 함께 `update-extension.ps1`,
-  `update-extension.cmd`를 첨부한다.
+  `update-extension.cmd`, `update-extension-macos.zip`을 첨부한다.
 - 버전 노트는 직전 버전 태그부터 현재 커밋까지의 Conventional Commit을
   기능/수정/성능/문서/기타로 묶어 만든다. 직전 태그는
   `git tag --list 'v[0-9]*' --sort=-v:refname`에서 현재 버전을 제외해 고른다.
@@ -102,9 +103,14 @@
   - `%LOCALAPPDATA%\CheesePlusUpdater\backups`에 최근 5개 백업
   - `robocopy /MIR`로 교체 후 `manifest.json`/`build-info.json` 검증, 실패 시 자동 복원
   - 소스 저장소 루트(`.git`/`src`)는 실수 방지를 위해 거부
-- `tests/buildInfo.test.ts` 8개, `tests/releaseNotes.test.ts` 17개, `tests/followingList.test.ts` 9개, `tests/wheelVolume.test.ts` 21개, `tests/layoutCleanup.test.ts` 17개, `tests/settingModal.test.tsx` 5개, `tests/sidePanel.test.ts` 6개, `tests/settingsNav.test.tsx` 4개 추가. 전체 테스트 136개.
-- **한계**: Mac에는 PowerShell이 없어 스크립트 자체를 실행 검증하지 못했다.
-  Windows에서 2.0.9 → 2.1.0 첫 업데이트와 2.1.0 → 다음 빌드 자동 재로드를 확인해야 한다.
+- `tests/buildInfo.test.ts` 8개, `tests/releaseNotes.test.ts` 17개, `tests/followingList.test.ts` 9개, `tests/wheelVolume.test.ts` 21개, `tests/layoutCleanup.test.ts` 17개, `tests/settingModal.test.tsx` 5개, `tests/sidePanel.test.ts` 6개, `tests/settingsNav.test.tsx` 4개, `tests/adSkipLoader.test.ts` 5개 추가. 전체 테스트 144개.
+- macOS 업데이터 `scripts/update-extension.sh` + `.command`:
+  - Chrome/Chrome Beta/Edge/Whale 프로필의 `Preferences`/`Secure Preferences`에서 `location=4` 확장 폴더 탐지
+  - `gh release download` 또는 GitHub API(`GH_TOKEN`/`GITHUB_TOKEN`)로 latest zip 다운로드
+  - `~/Library/Application Support/CheesePlusUpdater/backups`에 최근 5개 백업
+  - `rsync -a --delete`로 교체 후 `manifest.json`/`build-info.json` 검증, 실패 시 자동 복원
+  - 소스 저장소 루트(`.git`/`src`)와 확장 폴더 안에서의 실행을 거부
+  - `docs/macos-setup.md`에 설치·인증·Gatekeeper·옵션 절차 문서화
 
 ### 광고 차단·GRID 우회 (`public/ad-skip.js`)
 
@@ -272,7 +278,7 @@
 - 이번 개편 범위는 **설정 화면과 설정 모달**까지다. 플레이어·채팅에 주입되는
   버튼/모달은 기존 UI를 유지한다.
 - 회귀 테스트 `tests/settingModal.test.tsx` 5개 (열기·dialog 의미·Escape·바깥 클릭·
-  닫기 버튼·리스너 정리·사이드 패널 버튼). 전체 테스트 136개.
+  닫기 버튼·리스너 정리·사이드 패널 버튼). 전체 테스트 144개.
 
 ### Chrome 사이드 패널 (v2.6.0)
 
@@ -290,7 +296,7 @@
 - 사이드 패널 폭에서는 패널 열기 버튼을 CSS로 숨긴다.
 - 회귀 테스트 `tests/sidePanel.test.ts` 6개 (manifest 권한·경로, 현재 창 ID,
   사이드 패널 열기, 미지원 환경, 툴바 아이콘 동작, 팝업 최소 크기 가드).
-  전체 테스트 136개.
+  전체 테스트 144개.
 
 ### 사이드 패널 회귀 수정 (v2.6.1)
 
@@ -312,6 +318,37 @@
 - 트랙패드 가로 제스처와 Ctrl/Meta+휠(확대)은 브라우저 기본 동작을 유지한다.
 - `overscroll-behavior-x: contain`으로 가로 끝에서 브라우저 뒤로/앞으로 가기 제스처를 막는다.
 - 회귀 테스트 `tests/settingsNav.test.tsx` 4개 (휠 변환·끝 클램프·오버플로 없음·가로 제스처).
+
+### macOS 자동 업데이터 + GRID 우회 토글 (v2.7.0)
+
+- Windows 전용이던 자동 업데이트를 macOS로 확장했다. 릴리스에
+  `update-extension-macos.zip`(`update-extension.command` + `update-extension.sh`)을 첨부한다.
+- 업데이터는 Chrome / Chrome Beta / Chrome Canary / Edge / Edge Beta / Whale 프로필의
+  `Preferences`와 `Secure Preferences`에서 `location=4`(압축해제) 확장을 찾는다.
+  이름이 `치즈 플러스 (Cheese Plus)`인 항목을 우선하고, 여러 프로필이면 선택 또는
+  `--all-profiles`를 지원한다.
+- latest 릴리스 zip은 `gh release download`를 먼저 시도하고, 실패하면 GitHub API와
+  `GH_TOKEN`/`GITHUB_TOKEN`으로 받는다. `osascript` JXA로 JSON을 읽어 Node/Python 없이 동작한다.
+  비공개 저장소에서는 `browser_download_url`(웹 링크)이 curl 인증 요청에 404를 반환하므로
+  API asset URL(`asset.url`)을 사용한다.
+- 기존 폴더는 `~/Library/Application Support/CheesePlusUpdater/backups`에 최근 5개까지
+  백업하고, `rsync -a --delete`로 교체한 뒤 `manifest.json`/`build-info.json`을 검증한다.
+  복사·검증 실패 시 백업에서 자동 복원한다.
+- 소스 저장소 루트(`.git`/`src`)와 업데이터가 확장 폴더 안에 있는 경우를 거부한다.
+  시스템 Bash 3.2에서도 동작하도록 `set -u` 없이 작성했다.
+- `GRID_BYPASS_ENABLE = 'czp-grid-bypass'`를 추가해 GRID 우회를 광고 차단과 분리했다.
+  기본값은 기존 동작 보존을 위해 ON이며, Mac에서는 설정 → **광고·화질**에서 끌 수 있다.
+  광고 차단을 켠 채 GRID만 끄면 광고 스케줄·배너·Veta 차단은 유지되고 P2P 재작성만 멈춘다.
+- `src/adSkipLoader.ts`가 `enabled`와 `gridBypass`를 함께 전달하고, `public/ad-skip.js`의
+  규칙은 `scope: 'ad' | 'grid' | 'both'`로 활성 여부를 판단한다. 터널 복호화·JSON.parse
+  후킹도 두 토글 중 하나라도 켜져 있을 때만 재작성한다.
+- 회귀 테스트: `tests/adSkip.test.ts` 24개(독립 토글 3개 추가),
+  `tests/adSkipLoader.test.ts` 5개. 전체 144개.
+- `docs/macos-setup.md`에 설치, GitHub 인증, Gatekeeper, 옵션, 문제 해결을 정리했다.
+- **검증**: macOS에서 가짜 Chrome 프로필과 로컬 zip으로 탐지·백업·교체·최신 판정·
+  `--force`·`--no-backup`을 확인했고, 실제 latest zip을 `gh`와 GitHub API 양쪽으로
+  내려받아 교체하는 경로도 확인했다. 남은 확인은 릴리스에 첨부된
+  `update-extension-macos.zip` 자체의 다운로드·`.command` 더블클릭과 Windows 실사용이다.
 
 ## 4. 실측 조사 결과 (2026-10-26, macOS 크롬)
 
@@ -358,7 +395,12 @@
    키보드 Escape/바깥 클릭 닫기를 확인한다. 팝업의 `크롬 패널에서 열기`로 사이드
    패널이 열리고, 최소 폭에서 상단 탭이 잘릴 때 마우스 휠로 가로 스크롤되는지
    확인한다. 설정 행도 깨지지 않아야 한다.
-9. 채팅 필터 → 사이드바 폴더 → 데스크톱 알림.
+9. **macOS 자동 업데이터 실사용 확인 (v2.7.0)** — `update-extension-macos.zip`을 내려받아
+   Finder에서 `update-extension.command`를 더블클릭한다. 실제 GitHub 인증 다운로드,
+   Chrome 프로필 탐지, 백업·교체·검증, 1분 내 자동 재로드를 확인한다.
+10. **GRID 우회 토글 Windows/macOS 확인 (v2.7.0)** — Mac에서 GRID 우회를 끄고 광고 차단이
+    유지되는지, Windows에서 GRID 우회를 켜고 1080p가 재생되는지 확인한다.
+11. 채팅 필터 → 사이드바 폴더 → 데스크톱 알림.
 
 ## 6. 주요 파일
 
@@ -369,10 +411,13 @@
 | `scripts/buildInfo.ts`                                   | 빌드별 `build-info.json` 생성                  |
 | `scripts/releaseNotes.ts`                                | 버전·빌드별 릴리스 노트 생성                   |
 | `scripts/update-extension.ps1`                           | Windows 자동 업데이터                          |
-| `scripts/update-extension.cmd`                           | 업데이터 더블클릭 래퍼                         |
+| `scripts/update-extension.cmd`                           | Windows 업데이터 더블클릭 래퍼                 |
+| `scripts/update-extension.sh`                            | macOS 자동 업데이터                            |
+| `scripts/update-extension.command`                       | macOS 업데이터 더블클릭 래퍼                   |
+| `docs/macos-setup.md`                                    | macOS 설치·인증·자동 업데이트 절차             |
 | `src/utils/buildInfo.ts`                                 | 주입된 빌드 정보, buildId 비교                 |
 | `src/constants/update.ts`                                | 업데이트 메시지·알람·storage 키                |
-| `src/adSkipLoader.ts`                                    | 광고 차단 설정 전달 (document_start)           |
+| `src/adSkipLoader.ts`                                    | 광고·GRID 설정 전달 (document_start)           |
 | `src/qualityLoader.ts`                                   | 시작 화질 저장값 주입 (document_start)         |
 | `src/feature/qualityFix.ts`                              | SPA 이동·설정 변경 시 화질 저장값 동기화       |
 | `src/utils/quality.ts`                                   | 화질 페이로드, 원본 백업·복원                  |
@@ -397,7 +442,8 @@
 | `src/components/button/CaptureButton/CaptureButton.tsx`  | 스크린샷                                       |
 | `src/page/live.ts`, `src/page/video.ts`                  | 녹화/스크린샷 마운트 지점                      |
 | `public/inject.js`                                       | MAIN world 주입 (현재 fiber로 채팅 처리)       |
-| `tests/adSkip.test.ts`                                   | 광고 차단·GRID 회귀 테스트 21개                |
+| `tests/adSkip.test.ts`                                   | 광고 차단·GRID 회귀 테스트 24개                |
+| `tests/adSkipLoader.test.ts`                             | 광고·GRID 설정 전달 테스트 5개                 |
 | `tests/buildInfo.test.ts`                                | 빌드 메타데이터·버전 동기화 테스트 8개         |
 | `tests/releaseNotes.test.ts`                             | 릴리스 노트 분류·상세 렌더링 테스트 17개       |
 | `tests/capture.test.ts`                                  | 녹화·스크린샷 회귀 테스트 6개                  |
@@ -416,7 +462,7 @@
 
 ```sh
 npx --yes yarn@1.22.22 install --frozen-lockfile
-npx --yes yarn@1.22.22 test     # 136/136 통과
+npx --yes yarn@1.22.22 test     # 144/144 통과
 npx --yes yarn@1.22.22 build    # 성공, dist/build-info.json 생성
 npx --yes yarn@1.22.22 lint     # 통과 (--max-warnings 0)
 ```

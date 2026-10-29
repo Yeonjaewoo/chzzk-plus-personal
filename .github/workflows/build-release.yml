@@ -66,6 +66,11 @@ jobs:
           echo "VERSION=${version}" >> "$GITHUB_ENV"
           echo "SHORT_SHA=${short_sha}" >> "$GITHUB_ENV"
 
+      - name: Package macOS updater
+        run: |
+          set -euo pipefail
+          (cd scripts && zip -q ../update-extension-macos.zip update-extension.command update-extension.sh)
+
       - name: Prepare release notes
         env:
           GH_TOKEN: ${{ github.token }}
@@ -117,7 +122,7 @@ jobs:
             gh release delete "$tag" --yes --cleanup-tag
           fi
 
-          gh release create "$tag" chzzk-plus-extension.zip scripts/update-extension.ps1 scripts/update-extension.cmd \
+          gh release create "$tag" chzzk-plus-extension.zip scripts/update-extension.ps1 scripts/update-extension.cmd update-extension-macos.zip \
             --title "v${VERSION}" \
             --notes-file "$VERSION_NOTES" \
             --target "$GITHUB_SHA" \
@@ -135,7 +140,7 @@ jobs:
             gh release delete latest --yes --cleanup-tag
           fi
 
-          gh release create latest chzzk-plus-extension.zip scripts/update-extension.ps1 scripts/update-extension.cmd \
+          gh release create latest chzzk-plus-extension.zip scripts/update-extension.ps1 scripts/update-extension.cmd update-extension-macos.zip \
             --title "Latest build (v${VERSION} · ${SHORT_SHA})" \
             --notes-file "$LATEST_NOTES" \
             --target "$GITHUB_SHA" \

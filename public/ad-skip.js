@@ -31,6 +31,7 @@
 
   const state = {
     enabled: true,
+    gridBypass: true,
     hits: [],
   };
   const stats = {
@@ -163,34 +164,40 @@
       {
         label: '배너 이미지 차단',
         action: 'block',
+        scope: 'ad',
         match: url => BANNER_RE.test(url),
       },
       {
         label: 'Veta 광고 차단',
         action: 'block',
+        scope: 'ad',
         match: url => VETA_RE.test(url),
       },
       {
         label: 'ad-polling 차단',
         action: 'stub',
+        scope: 'ad',
         match: url => url.includes('ad-polling'),
         body: () => ({ code: 200, message: null, content: null }),
       },
       {
         label: 'service/t 광고 스케줄·GRID 재작성',
         action: 'rewrite',
+        scope: 'both',
         match: url => isServiceT(url),
         mutate: rewriteServicePayload,
       },
       {
         label: 'live-detail/live-status 광고·GRID 재작성',
         action: 'rewrite',
+        scope: 'both',
         match: url => url.includes('live-detail') || url.includes('live-status'),
         mutate: rewriteLiveDetail,
       },
       {
         label: 'display-status 광고 비활성화',
         action: 'stub',
+        scope: 'ad',
         match: url => url.includes('display-status'),
         body: () => ({
           code: 200,
@@ -201,6 +208,7 @@
       {
         label: 'my-info 광고 플래그 제거',
         action: 'rewrite',
+        scope: 'ad',
         match: url => url.includes('my-info'),
         mutate: prunePlayerAdFlag,
       },
@@ -233,11 +241,17 @@
     }
   }
 
+  function isRuleActive(rule) {
+    if (rule.scope === 'ad') return state.enabled;
+    if (rule.scope === 'grid') return state.gridBypass;
+    return state.enabled || state.gridBypass;
+  }
+
   function findRule(url, method) {
     if (!url) return null;
     for (let i = 0; i < RULES.length; i++) {
       try {
-        if (RULES[i].match(url, method)) return RULES[i];
+        if (RULES[i].match(url, method) && isRuleActive(RULES[i])) return RULES[i];
       } catch {
         /* 규칙 오류는 무시하고 다음 규칙 검사 */
       }
@@ -301,21 +315,23 @@
 
   function rewriteServicePayload(body) {
     if (!isRecord(body)) return body;
-    pruneAdSchedule(body);
-    rewritePayload(body);
+    if (state.enabled) pruneAdSchedule(body);
+    if (state.gridBypass) rewritePayload(body);
     return body;
   }
 
   function rewriteLiveDetail(body) {
     if (!isRecord(body)) return body;
-    if (hasOwn(body, 'dab')) body.dab = false;
-    const content = body.content;
-    if (isRecord(content)) {
-      content.skipPreRollAd = true;
-      content.dab = false;
+    if (state.enabled) {
+      if (hasOwn(body, 'dab')) body.dab = false;
+      const content = body.content;
+      if (isRecord(content)) {
+        content.skipPreRollAd = true;
+        content.dab = false;
+      }
+      pruneAdSchedule(body);
     }
-    pruneAdSchedule(body);
-    rewritePayload(body);
+    if (state.gridBypass) rewritePayload(body);
     return body;
   }
 
@@ -691,7 +707,7 @@
         const url = extractUrl(args[0]);
         const option = args[1];
         const method = String((option && option.method) || 'GET').toUpperCase();
-        const rule = state.enabled ? findRule(url, method) : null;
+        const rule = findRule(url, method);
         if (!rule) return Reflect.apply(target, thisArg, args);
 
         trace(rule.label, url);
@@ -754,7 +770,7 @@
     XMLHttpRequest.prototype.send = new Proxy(XMLHttpRequest.prototype.send, {
       apply(target, thisArg, args) {
         const info = meta.get(thisArg);
-        const rule = state.enabled && info ? findRule(info.url, info.method) : null;
+        const rule = info ? findRule(info.url, info.method) : null;
         if (!rule) return Reflect.apply(target, thisArg, args);
 
         trace(rule.label, info.url);
@@ -828,7 +844,7 @@
 
     function parse(text, reviver) {
       const result = Reflect.apply(nativeJsonParse, this, arguments);
-      if (!state.enabled || result === null || typeof result !== 'object') return result;
+      if (!state.gridBypass || result === null || typeof result !== 'object') return result;
       if ('content' in result) {
         if (!hasLiveContent(result.content)) return result;
       } else if (!('media' in result) && !('live' in result)) {
@@ -856,7 +872,7 @@
       const promise = Reflect.apply(nativeResponseJson, this, arguments);
       const url = this && typeof this.url === 'string' ? this.url : '';
       if (url && !/^https:\/\/api\.chzzk\.naver\.com\//i.test(url)) return promise;
-      if (!state.enabled) return promise;
+      if (!state.gridBypass) return promise;
 
       return Promise.resolve(promise).then(result => {
         if (result === null || typeof result !== 'object') return result;
@@ -939,8 +955,8 @@
       if (!/^[\[{]/.test(jsonText.trimStart())) return buffer;
 
       const payload = nativeJsonParse(jsonText);
-      let changed = pruneAdSchedule(payload);
-      if (rewritePayload(payload)) changed = true;
+      let changed = state.enabled ? pruneAdSchedule(payload) : false;
+      if (state.gridBypass && rewritePayload(payload)) changed = true;
       if (!changed) return buffer;
       stats.tunnelRewrites++;
       return utf8Encoder.encode(nativeJsonStringify(payload)).buffer;
@@ -962,7 +978,7 @@
       const targeted = isTunnelAlgorithm(algorithm);
       if (targeted) stats.tunnelDecrypts++;
       const promise = Reflect.apply(nativeDecrypt, this, arguments);
-      if (!targeted || !state.enabled) return promise;
+      if (!targeted || (!state.enabled && !state.gridBypass)) return promise;
       return Promise.resolve(promise).then(rewriteTunnelPlaintext);
     }
 
@@ -1302,6 +1318,7 @@ ${on} #vod_rs_banner {
           : null,
         adSkip: {
           enabled: state.enabled,
+          gridBypass: state.gridBypass,
           rules: RULES.map(rule => rule.label),
           hits: state.hits,
           stats: { ...stats },
@@ -1323,6 +1340,7 @@ ${on} #vod_rs_banner {
     const data = event.data;
     if (!data || data.source !== 'czp-ad-skip') return;
     state.enabled = data.enabled !== false;
+    state.gridBypass = data.gridBypass !== false;
     applyRootState();
   });
 
@@ -1333,6 +1351,12 @@ ${on} #vod_rs_banner {
     },
     isEnabled() {
       return state.enabled;
+    },
+    setGridBypass(value) {
+      state.gridBypass = value !== false;
+    },
+    isGridBypassEnabled() {
+      return state.gridBypass;
     },
     hits() {
       return state.hits.slice();

@@ -171,6 +171,9 @@ export const POWER_COLLECT_LEADER = 'czp-power-collect-leader';
 // 광고 차단 (public/ad-skip.js, MAIN world fetch/XHR 후킹)
 export const AD_SKIP_ENABLE = 'czp-ad-skip';
 
+// GRID(P2P) 우회. 광고 차단과 별도로 끌 수 있다. (macOS 등에서는 보통 불필요)
+export const GRID_BYPASS_ENABLE = 'czp-grid-bypass';
+
 // 시작 화질 고정
 // 치지직 플레이어는 localStorage 의 live-player-video-track 을 읽어 시작 화질을 정한다.
 // 목록 클릭은 isTrusted 검사로 막혀 있으므로, 플레이어 초기화 전에 저장값을 심는 방식을 쓴다.

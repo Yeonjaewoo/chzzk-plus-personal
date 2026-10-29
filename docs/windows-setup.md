@@ -277,6 +277,7 @@ npx --yes yarn@1.22.22 build
   치지직 탭을 완전히 새로고침(`Ctrl+Shift+R`). Console에서 `typeof __czpAdSkip`이
   `'object'`인지, `__czpAdSkip.stats()`의 `networkRewrites`/`tunnelRewrites`가
   증가하는지 확인한다.
-- **1080p에서 GRID 설치 팝업**: v2.1.0에도 GRID 우회가 포함되어 있다. 설정 → 광고·화질의
+- **1080p에서 GRID 설치 팝업**: 설정 → 광고·화질에서 **GRID 우회**가 켜져 있는지 확인한다.
+  v2.7.0부터 광고 차단과 별도 토글이며, Windows에서는 켜 두어야 한다. 이어서
   **시작 화질 고정**을 켜고 1080p로 시험한다. 팝업이 계속 뜨면
   `docs/grid-diagnosis.md` 절차대로 `copy(__czpDiagnose())` 결과를 전달한다.
