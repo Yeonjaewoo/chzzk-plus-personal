@@ -346,9 +346,12 @@
   `tests/adSkipLoader.test.ts` 5개. 전체 144개.
 - `docs/macos-setup.md`에 설치, GitHub 인증, Gatekeeper, 옵션, 문제 해결을 정리했다.
 - **검증**: macOS에서 가짜 Chrome 프로필과 로컬 zip으로 탐지·백업·교체·최신 판정·
-  `--force`·`--no-backup`을 확인했고, 실제 latest zip을 `gh`와 GitHub API 양쪽으로
-  내려받아 교체하는 경로도 확인했다. 남은 확인은 릴리스에 첨부된
-  `update-extension-macos.zip` 자체의 다운로드·`.command` 더블클릭과 Windows 실사용이다.
+  `--force`·`--no-backup`을 확인했고, v2.7.0 릴리스에 첨부된
+  `update-extension-macos.zip`을 내려받아 실행 권한과 `gh`/GitHub API 다운로드
+  양쪽 경로를 확인했다. 남은 확인은 Finder 더블클릭과 실제 Chrome 프로필, Windows 실사용이다.
+- **v2.7.0 릴리스 확인 (2026-10-29)**: `chzzk-plus-extension.zip`은 manifest/build-info
+  2.7.0, 커밋 `e201de1`, `update-extension-macos.zip`은 두 스크립트 모두 실행 권한을 가진다.
+  릴리스 노트에 Windows/macOS 업데이트 안내가 포함된다.
 
 ## 4. 실측 조사 결과 (2026-10-26, macOS 크롬)
 
