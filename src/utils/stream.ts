@@ -2,11 +2,22 @@ interface ChzzkMedia {
   mediaId: string;
   protocol: string;
   path: string;
+  latency?: string;
 }
 
 interface ChzzkPlayback {
   media: ChzzkMedia[];
 }
+
+/**
+ * 재생 정보에서 저지연(LL-HLS)을 우선 선택하고, 없으면 일반 HLS 경로를 반환한다.
+ */
+const pickBestHlsPath = (mediaList?: ChzzkMedia[]): string | null => {
+  if (!mediaList || mediaList.length === 0) return null;
+  const hlsMedia = mediaList.filter(m => m.protocol === 'HLS');
+  const lowLatency = hlsMedia.find(m => m.mediaId === 'LLHLS' || m.latency === 'lowLatency');
+  return (lowLatency ?? hlsMedia[0])?.path ?? null;
+};
 
 export interface LiveDetail {
   hlsUrl: string | null;
@@ -59,7 +70,7 @@ export const getLiveDetail = async (channelId: string): Promise<LiveDetail> => {
     const playbackJson: string | undefined = data?.content?.livePlaybackJson;
     if (playbackJson) {
       const playback: ChzzkPlayback = JSON.parse(playbackJson);
-      hlsUrl = playback?.media?.find(m => m.protocol === 'HLS')?.path ?? null;
+      hlsUrl = pickBestHlsPath(playback?.media);
     }
     return { hlsUrl, title, thumbnail, openDate };
   } catch {
@@ -77,8 +88,7 @@ export const getHlsUrl = async (channelId: string): Promise<string | null> => {
     if (!playbackJson) return null;
 
     const playback: ChzzkPlayback = JSON.parse(playbackJson);
-    const hlsMedia = playback?.media?.find(m => m.protocol === 'HLS');
-    return hlsMedia?.path ?? null;
+    return pickBestHlsPath(playback?.media);
   } catch {
     return null;
   }

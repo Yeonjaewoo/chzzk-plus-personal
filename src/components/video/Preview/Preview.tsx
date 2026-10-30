@@ -181,7 +181,18 @@ export default function Preview() {
       video.muted = true;
 
       if (Hls.isSupported()) {
-        const hls = new Hls({ enableWorker: false });
+        const hls = new Hls({
+          enableWorker: false,
+          lowLatencyMode: true,
+          liveSyncDurationCount: 2,
+          liveMaxLatencyDurationCount: 3,
+          maxLiveSyncPlaybackRate: 1.15,
+          liveDurationInfinity: true,
+          maxBufferLength: 4,
+          maxMaxBufferLength: 6,
+          backBufferLength: 0,
+          startPosition: -1,
+        });
         hlsRef.current = hls;
         hls.loadSource(hlsUrl);
         hls.attachMedia(video);
