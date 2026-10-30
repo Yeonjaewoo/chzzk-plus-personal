@@ -1,84 +1,144 @@
 .czp-preview {
   position: fixed;
-  width: 480px;
-  box-shadow: 0px 0px 16px #000;
+  width: 420px;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.75), 0 0 0 1px rgba(255, 255, 255, 0.08);
   z-index: 9999;
   border-radius: 8px;
   overflow: hidden;
-  background: #18181b;
-  /* 볼륨 조절 등 상호작용을 위해 포인터 이벤트 허용 */
+  background: #141517;
   pointer-events: auto;
 }
 
-.czp-preview-header {
-  min-height: 1.8rem;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  padding: 4px 8px;
-  background: rgba(0, 0, 0, 0.85);
-  cursor: move;
-  user-select: none;
-}
-
-.czp-preview-title {
-  flex: 1;
-  min-width: 0;
-  color: #dfe2ea;
-  font-size: 14px;
-  line-height: 1.25;
-  white-space: normal;
+/* ── 1. 상단 미디어 영역 (비디오 + 오버레이) ───────────────────────── */
+.czp-preview-media {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  background: #000;
   overflow: hidden;
-  text-align: left;
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
-  text-overflow: ellipsis;
-  word-break: break-word;
-}
-
-.czp-preview-move {
-  display: inline-flex;
-  align-items: center;
-  color: #9ea0a6;
-  flex-shrink: 0;
-}
-.czp-preview-move svg {
-  width: 19px;
-  height: 19px;
-}
-
-.czp-preview-pin {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  padding: 2px;
-  border: none;
-  background: transparent;
-  color: #c5c8ce;
-  opacity: 0.75;
-  cursor: pointer;
-}
-.czp-preview-pin svg {
-  width: 18px;
-  height: 18px;
-}
-.czp-preview-pin:hover {
-  opacity: 1;
-}
-.czp-preview-pin[data-pinned='true'] {
-  color: #00ffa3;
-  opacity: 1;
 }
 
 .czp-preview-video {
   width: 100%;
-  height: 270px;
+  height: 100%;
   display: block;
+  object-fit: contain;
   background: #000;
 }
 
+/* ── 1-1. 좌상단: LIVE 및 업타임 뱃지 ───────────────────────── */
+.czp-preview-badge-group {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 8px;
+  background: rgba(0, 0, 0, 0.75);
+  backdrop-filter: blur(4px);
+  border-radius: 4px;
+  font-size: 11px;
+  line-height: 1;
+  font-weight: 600;
+  letter-spacing: 0.3px;
+  pointer-events: none;
+  z-index: 2;
+  user-select: none;
+}
+
+.czp-preview-live-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #ff334b;
+  display: inline-block;
+  box-shadow: 0 0 6px rgba(255, 51, 75, 0.8);
+  animation: czp-pulse 1.8s infinite ease-in-out;
+}
+
+@keyframes czp-pulse {
+  0%,
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.45;
+    transform: scale(0.85);
+  }
+}
+
+.czp-preview-live-tag {
+  color: #ff334b;
+  font-weight: 700;
+}
+
+.czp-preview-uptime {
+  color: #f3f4f6;
+  font-variant-numeric: tabular-nums;
+  margin-left: 2px;
+}
+
+/* ── 1-2. 우상단: 이동 및 핀 액션 버튼 ───────────────────────── */
+.czp-preview-top-actions {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  z-index: 3;
+}
+
+.czp-preview-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border: none;
+  border-radius: 4px;
+  background: rgba(0, 0, 0, 0.65);
+  backdrop-filter: blur(4px);
+  color: #d1d5db;
+  cursor: pointer;
+  transition:
+    background-color 0.15s,
+    color 0.15s,
+    transform 0.1s;
+}
+
+.czp-preview-btn:hover {
+  background: rgba(0, 0, 0, 0.85);
+  color: #fff;
+}
+
+.czp-preview-move {
+  cursor: grab;
+}
+
+.czp-preview-move:active {
+  cursor: grabbing;
+}
+
+.czp-preview-move svg {
+  width: 16px;
+  height: 16px;
+}
+
+.czp-preview-pin svg {
+  width: 16px;
+  height: 16px;
+}
+
+.czp-preview-pin[data-pinned='true'] {
+  color: #00ffa3;
+  background: rgba(0, 255, 163, 0.18);
+}
+
+/* ── 1-3. 영상 하단: 볼륨 및 음소거 컨트롤 ───────────────────────── */
 .czp-preview-controls {
   position: absolute;
   left: 0;
@@ -87,14 +147,14 @@
   display: flex;
   align-items: center;
   gap: 8px;
-  padding: 10px 12px;
-  background: linear-gradient(transparent, rgba(0, 0, 0, 0.7));
-  /* 평소엔 숨기고 호버 시 노출 */
+  padding: 8px 12px;
+  background: linear-gradient(transparent, rgba(0, 0, 0, 0.8));
   opacity: 0;
-  transition: opacity 0.15s;
+  transition: opacity 0.15s ease-in-out;
+  z-index: 2;
 }
 
-.czp-preview:hover .czp-preview-controls {
+.czp-preview-media:hover .czp-preview-controls {
   opacity: 1;
 }
 
@@ -131,4 +191,27 @@
   color: #fff;
   font-size: 11px;
   font-variant-numeric: tabular-nums;
+}
+
+/* ── 2. 하단 정보 영역: 방송 제목 ───────────────────────── */
+.czp-preview-footer {
+  padding: 8px 12px 10px;
+  background: #18191c;
+  border-top: 1px solid rgba(255, 255, 255, 0.05);
+  cursor: move;
+  user-select: none;
+}
+
+.czp-preview-title {
+  color: #e5e7eb;
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.35;
+  text-align: left;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  word-break: break-word;
 }

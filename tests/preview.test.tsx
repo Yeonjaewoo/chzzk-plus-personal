@@ -4,9 +4,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import Preview from '../src/components/video/Preview/Preview';
 import { getLiveDetail } from '../src/utils/stream';
 
-vi.mock('../src/utils/stream', () => ({
-  getLiveDetail: vi.fn(async () => ({ hlsUrl: null, title: '', thumbnail: '' })),
-}));
+vi.mock('../src/utils/stream', async importOriginal => {
+  const actual = await importOriginal<typeof import('../src/utils/stream')>();
+  return {
+    ...actual,
+    getLiveDetail: vi.fn(async () => ({ hlsUrl: null, title: '', thumbnail: '', openDate: null })),
+  };
+});
 
 const channelId = 'a'.repeat(32);
 let root: Root | null;
@@ -151,5 +155,53 @@ describe('sidebar preview', () => {
     vi.mocked(getLiveDetail).mockClear();
     await mouse(sidebar.querySelector('span')!, 'mouseover');
     expect(getLiveDetail).not.toHaveBeenCalled();
+  });
+
+  it('renders title in the bottom footer below the video media', async () => {
+    vi.mocked(getLiveDetail).mockResolvedValueOnce({
+      hlsUrl: null,
+      title: '테스트 방송 제목입니다',
+      thumbnail: '',
+      openDate: null,
+    });
+
+    const sidebar = document.querySelector('#sidebar')!;
+    await mouse(sidebar.querySelector('span')!, 'mouseover');
+
+    // 비디오 아래 footer 영역에 제목이 위치하는지 확인
+    const footerTitle = document.querySelector<HTMLDivElement>('.czp-preview-footer .czp-preview-title');
+    expect(footerTitle).not.toBeNull();
+    expect(footerTitle!.textContent).toContain('테스트 방송 제목입니다');
+
+    // 상단에는 미디어 및 핀/이동 버튼이 존재하는지 확인
+    expect(document.querySelector('.czp-preview-media .czp-preview-video')).not.toBeNull();
+    expect(document.querySelector('.czp-preview-top-actions .czp-preview-move')).not.toBeNull();
+    expect(document.querySelector('.czp-preview-top-actions .czp-preview-pin')).not.toBeNull();
+  });
+
+  it('displays live uptime badge and updates it every second', async () => {
+    // 2026-10-31 05:00:00 KST에 시작한 방송 가정 (2026-10-30 20:00:00Z)
+    vi.setSystemTime(new Date('2026-10-31T05:30:00+09:00')); // 시작 후 30분 시점
+
+    vi.mocked(getLiveDetail).mockResolvedValueOnce({
+      hlsUrl: null,
+      title: '업타임 검증 방송',
+      thumbnail: '',
+      openDate: '2026-10-31 05:00:00',
+    });
+
+    const sidebar = document.querySelector('#sidebar')!;
+    await mouse(sidebar.querySelector('span')!, 'mouseover');
+
+    const uptimeEl = document.querySelector<HTMLSpanElement>('.czp-preview-uptime');
+    expect(uptimeEl).not.toBeNull();
+    expect(uptimeEl!.textContent).toBe('00:30:00');
+
+    // 5초 경과 시뮬레이션
+    await act(async () => {
+      vi.advanceTimersByTime(5000);
+    });
+
+    expect(uptimeEl!.textContent).toBe('00:30:05');
   });
 });

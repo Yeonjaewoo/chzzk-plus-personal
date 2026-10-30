@@ -4,7 +4,7 @@
 
 - **이름**: 치즈 플러스 (Cheese Plus) — 치지직 웹 확장 Chrome 확장 프로그램
 - **저장소**: `Yeonjaewoo/chzzk-plus-personal` (private), 포크 기준 업스트림 `kyechan99/chzzk-plus` v2.0.8
-- **확장 버전**: 2.8.1 (manifest.json / package.json)
+- **확장 버전**: 2.8.2 (manifest.json / package.json)
 - **Manifest**: Chrome Manifest V3
 - **라이선스**: MIT (원작자 표기 유지)
 
@@ -12,7 +12,7 @@
 
 - **언어/프레임워크**: TypeScript, React 18, React DOM
 - **빌드**: Vite 4.5 + CRXJS Vite Plugin 2.0 beta + `@vitejs/plugin-react-swc`
-- **테스트**: Vitest 0.34 + jsdom 22 (160개 테스트)
+- **테스트**: Vitest 0.34 + jsdom 22 (167개 테스트)
 - **린트/포맷**: ESLint 8 + typescript-eslint + prettier 3 (max-warnings 0)
 - **패키지 매니저**: yarn 1.22.22
 - **기타 의존성**: hls.js, @types/chrome, vite-plugin-svgr

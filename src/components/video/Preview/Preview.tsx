@@ -3,7 +3,7 @@ import Hls from 'hls.js';
 
 import { logWarning } from '../../../utils/log';
 import { getChannelIDByUrl } from '../../../utils/channel';
-import { getLiveDetail } from '../../../utils/stream';
+import { formatUptime, getLiveDetail, parseChzzkOpenDate } from '../../../utils/stream';
 import { SIDEBAR } from '../../../constants/class';
 import { PREVIEW_VOLUME } from '../../../constants/storage';
 
@@ -34,6 +34,8 @@ export default function Preview() {
   const [volume, setVolume] = useState<number>(0);
   const [pinned, setPinned] = useState<boolean>(false);
   const [title, setTitle] = useState<string>('');
+  const [startDate, setStartDate] = useState<Date | null>(null);
+  const [uptime, setUptime] = useState<string>('');
 
   useEffect(() => {
     pinnedRef.current = pinned;
@@ -56,6 +58,23 @@ export default function Preview() {
       video.muted = volume === 0;
     }
   }, [volume]);
+
+  // 방송 업타임 1초 실시간 갱신 타이머
+  useEffect(() => {
+    if (!visible || !startDate) {
+      setUptime('');
+      return;
+    }
+
+    setUptime(formatUptime(startDate));
+    const timer = window.setInterval(() => {
+      setUptime(formatUptime(startDate));
+    }, 1000);
+
+    return () => {
+      window.clearInterval(timer);
+    };
+  }, [visible, startDate]);
 
   const persistVolume = (v: number) => {
     setVolume(v);
@@ -80,6 +99,8 @@ export default function Preview() {
       setVisible(false);
       setTitle('');
       setChannelId('');
+      setStartDate(null);
+      setUptime('');
     }, 100);
   }, [cancelHide]);
 
@@ -92,7 +113,7 @@ export default function Preview() {
     });
   };
 
-  // 헤더 드래그로 프리뷰를 화면 어디로든 이동
+  // 헤더 또는 하단 바 드래그로 프리뷰를 화면 어디로든 이동
   const startMove = (e: React.MouseEvent) => {
     e.preventDefault();
     const container = containerRef.current;
@@ -131,8 +152,17 @@ export default function Preview() {
       video.poster = ''; // 이전 채널 썸네일 잔상 제거
 
       const detail = await getLiveDetail(channelId);
-      // API 로 가져온 실제 방송 제목으로 헤더 갱신 (호버 툴팁은 즉시 표시되는 임시값)
+      // API 로 가져온 실제 방송 제목으로 하단 갱신
       if (detail.title) setTitle(detail.title);
+      // 방송 시작 시간 파싱 및 업타임 설정
+      if (detail.openDate) {
+        const parsed = parseChzzkOpenDate(detail.openDate);
+        setStartDate(parsed);
+        if (parsed) setUptime(formatUptime(parsed));
+      } else {
+        setStartDate(null);
+        setUptime('');
+      }
       // 영상 첫 프레임이 그려지기 전까지 썸네일을 poster 로 보여준다 (재생되면 자동으로 덮임)
       if (detail.thumbnail) video.poster = detail.thumbnail;
 
@@ -201,14 +231,6 @@ export default function Preview() {
           return;
         }
 
-        // const itemEl = (event.target as HTMLElement).closest('li');
-        // const tip =
-        //   itemEl?.querySelector('[class*="_tooltip_"] [class*="_text_"]')?.textContent?.trim() ||
-        //   itemEl?.querySelector('[class*="_tooltip_"]')?.textContent?.trim() ||
-        //   itemEl?.querySelector('[class*="_name_"] [class*="_text_"]')?.textContent?.trim() ||
-        //   '';
-        // setTitle(tip);
-
         // 핀/이동 중이어도 다른 채널 호버 시에는 원래 위치(링크 옆)로 되돌리고 채널을 전환한다.
         cancelHide();
         const rect = anchor.getBoundingClientRect();
@@ -252,84 +274,107 @@ export default function Preview() {
       onMouseEnter={cancelHide}
       onMouseLeave={scheduleHide}
     >
-      <div className="czp-preview-header" onMouseDown={startMove}>
-        <span className="czp-preview-move" aria-hidden="true">
-          <svg viewBox="0 0 24 24" fill="currentColor">
-            <circle cx="9" cy="6" r="1.6" />
-            <circle cx="15" cy="6" r="1.6" />
-            <circle cx="9" cy="12" r="1.6" />
-            <circle cx="15" cy="12" r="1.6" />
-            <circle cx="9" cy="18" r="1.6" />
-            <circle cx="15" cy="18" r="1.6" />
-          </svg>
-        </span>
-        <span className="czp-preview-title" title={title}>
-          {title}
-        </span>
-        <button
-          type="button"
-          className="czp-preview-pin"
-          data-pinned={pinned}
-          onClick={togglePin}
-          onMouseDown={e => e.stopPropagation()}
-          aria-label="고정"
-        >
-          <svg
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="2"
-            strokeLinecap="round"
-            strokeLinejoin="round"
+      {/* 1. 상단 미디어 영역 (비디오 + LIVE/업타임 뱃지 + 이동/핀 버튼 + 볼륨 컨트롤) */}
+      <div className="czp-preview-media">
+        <video ref={videoRef} className="czp-preview-video" muted playsInline autoPlay disablePictureInPicture />
+
+        {/* 좌상단: LIVE 뱃지 및 방송 업타임 */}
+        <div className="czp-preview-badge-group">
+          <span className="czp-preview-live-dot" aria-hidden="true" />
+          <span className="czp-preview-live-tag">LIVE</span>
+          {uptime ? <span className="czp-preview-uptime">{uptime}</span> : null}
+        </div>
+
+        {/* 우상단: 드래그 이동 핸들 & 핀 고정 버튼 */}
+        <div className="czp-preview-top-actions">
+          <button
+            type="button"
+            className="czp-preview-btn czp-preview-move"
+            onMouseDown={startMove}
+            title="드래그하여 이동"
+            aria-label="이동"
           >
-            <path d="M12 17v5" />
-            <path d="M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z" />
-          </svg>
-        </button>
+            <svg viewBox="0 0 24 24" fill="currentColor">
+              <circle cx="9" cy="6" r="1.6" />
+              <circle cx="15" cy="6" r="1.6" />
+              <circle cx="9" cy="12" r="1.6" />
+              <circle cx="15" cy="12" r="1.6" />
+              <circle cx="9" cy="18" r="1.6" />
+              <circle cx="15" cy="18" r="1.6" />
+            </svg>
+          </button>
+          <button
+            type="button"
+            className="czp-preview-btn czp-preview-pin"
+            data-pinned={pinned}
+            onClick={togglePin}
+            onMouseDown={e => e.stopPropagation()}
+            title={pinned ? '고정 해제' : '화면에 고정'}
+            aria-label="고정"
+          >
+            <svg
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            >
+              <path d="M12 17v5" />
+              <path d="M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z" />
+            </svg>
+          </button>
+        </div>
+
+        {/* 영상 하단: 볼륨 및 음소거 컨트롤 (마우스 호버 시 노출) */}
+        <div className="czp-preview-controls">
+          <button type="button" className="czp-preview-mute" onClick={toggleMute} aria-label="음소거 토글">
+            {volume > 0 ? (
+              <svg
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              >
+                <path d="M11 5 6 9H2v6h4l5 4V5z" />
+                <path d="M15.54 8.46a5 5 0 0 1 0 7.07" />
+                <path d="M19.07 4.93a10 10 0 0 1 0 14.14" />
+              </svg>
+            ) : (
+              <svg
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              >
+                <path d="M11 5 6 9H2v6h4l5 4V5z" />
+                <line x1="23" y1="9" x2="17" y2="15" />
+                <line x1="17" y1="9" x2="23" y2="15" />
+              </svg>
+            )}
+          </button>
+          <input
+            type="range"
+            className="czp-preview-volume"
+            min={0}
+            max={1}
+            step={0.05}
+            value={volume}
+            onChange={onVolumeChange}
+          />
+          <span className="czp-preview-volume-label">{Math.round(volume * 100)}</span>
+        </div>
       </div>
 
-      <video ref={videoRef} className="czp-preview-video" muted playsInline autoPlay disablePictureInPicture />
-
-      <div className="czp-preview-controls">
-        <button type="button" className="czp-preview-mute" onClick={toggleMute} aria-label="음소거 토글">
-          {volume > 0 ? (
-            <svg
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            >
-              <path d="M11 5 6 9H2v6h4l5 4V5z" />
-              <path d="M15.54 8.46a5 5 0 0 1 0 7.07" />
-              <path d="M19.07 4.93a10 10 0 0 1 0 14.14" />
-            </svg>
-          ) : (
-            <svg
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            >
-              <path d="M11 5 6 9H2v6h4l5 4V5z" />
-              <line x1="23" y1="9" x2="17" y2="15" />
-              <line x1="17" y1="9" x2="23" y2="15" />
-            </svg>
-          )}
-        </button>
-        <input
-          type="range"
-          className="czp-preview-volume"
-          min={0}
-          max={1}
-          step={0.05}
-          value={volume}
-          onChange={onVolumeChange}
-        />
-        <span className="czp-preview-volume-label">{Math.round(volume * 100)}</span>
+      {/* 2. 하단 정보 영역: 제목이 영상 밑으로 배치되며, 드래그 이동 지원 */}
+      <div className="czp-preview-footer" onMouseDown={startMove}>
+        <div className="czp-preview-title" title={title}>
+          {title || '방송 제목 정보 없음'}
+        </div>
       </div>
     </div>
   );
