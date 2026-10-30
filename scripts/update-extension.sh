@@ -322,6 +322,11 @@ download_release_archive() {
             printf '%s\n' "$asset_path"
             return 0
         fi
+        if gh release download latest -R "$REPO" -p "$ASSET_NAME" -D "$destination" --clobber >/dev/null 2>&1 \
+            && [ -f "$asset_path" ]; then
+            printf '%s\n' "$asset_path"
+            return 0
+        fi
         log_warn 'gh 다운로드에 실패해 GitHub API로 재시도합니다.'
     fi
 

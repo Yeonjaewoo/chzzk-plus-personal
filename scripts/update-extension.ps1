@@ -420,6 +420,14 @@ function Download-ReleaseArchive {
                 return $assetPath
             }
         } catch {
+            # 아래 latest 태그 경로로 재시도
+        }
+        try {
+            & $gh.Source release download latest -R $Repo -p $AssetName -D $Destination --clobber
+            if ($LASTEXITCODE -eq 0 -and (Test-Path -LiteralPath $assetPath)) {
+                return $assetPath
+            }
+        } catch {
             # 아래 GitHub API 경로로 재시도한다.
         }
         Write-Warn 'gh 다운로드에 실패해 GitHub API 로 재시도합니다.'
@@ -443,7 +451,11 @@ function Download-ReleaseArchive {
     }
 
     Write-Step 'GitHub API 로 최신 릴리스 조회'
-    $release = Invoke-RestMethod -Uri "https://api.github.com/repos/$Repo/releases/latest" -Headers $headers -UseBasicParsing
+    try {
+        $release = Invoke-RestMethod -Uri "https://api.github.com/repos/$Repo/releases/latest" -Headers $headers -UseBasicParsing
+    } catch {
+        $release = Invoke-RestMethod -Uri "https://api.github.com/repos/$Repo/releases/tags/latest" -Headers $headers -UseBasicParsing
+    }
     $asset = @($release.assets) | Where-Object { $_.name -eq $AssetName } | Select-Object -First 1
     if ($null -eq $asset) {
         throw "릴리스에서 $AssetName 을 찾지 못했습니다."
