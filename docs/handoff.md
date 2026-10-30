@@ -10,7 +10,7 @@
 
 - **프로젝트**: 치지직 플러스(`cheese-plus`) 개인 포크 (**비배포·개인용**)
 - **저장소**: `https://github.com/Yeonjaewoo/chzzk-plus-personal` (private)
-- **기준/현재 버전**: 업스트림 v2.0.8 → **현재 v2.8.5** (중복 latest 롤링 릴리스 제거 및 GitHub 최신 릴리스 단일화)
+- **기준/현재 버전**: 업스트림 v2.0.8 → **현재 v2.8.6** (패키지 용량 36.5% 다이어트 및 코드 리팩토링)
 - **외부 참조**: `reference/` 폴더에 "올인원 리뉴얼(치즈 종합 도구 1.0.0)" 빌드 코드 보관 중 (.gitignore)
 
 ---
@@ -55,10 +55,19 @@
 | **v2.8.3** | `c7df2b7` | 호버 미리보기 방송 제목 크기 확대(15px bold) 및 방송 업타임을 제목 아래 행으로 재배치 |
 | **v2.8.4** | `11e5a25` | 호버 미리보기 저지연 LL-HLS 트랙 우선 재생 및 Hls.js 저지연 옵션 튜닝 (스트림 딜레이 단축) |
 | **v2.8.5** | - | 중복 latest 롤링 릴리스 생성 제거 및 업데이터 엔드포인트를 GitHub 공식 latest release로 단일화 |
+| **v2.8.6** | - | 패키지 번들 다이어트(403KB→256KB, 36.5% 감축), HLS 경량화, PNG 메타데이터 스트립, 코드 리팩토링 |
 
 ---
 
 ## 4. 최근 작업 상세 (v2.8.x)
+
+- **번들 다이어트 및 코드 리팩토링**:
+  - PNG 아이콘 4종 비표준 메타데이터(`caBX`) 제거로 아이콘 용량 92% 감축 (222KB → 18.4KB).
+  - 미사용 `favicon.ico`(90KB), `vite.svg`(1.5KB), `vite-plugin-svgr` 의존성 완전 제거.
+  - `hls.light.mjs` 적용으로 `vendor-hls` 청크 182KB 감축 (523KB → 341KB) 및 500KB 초과 청크 경고 소멸.
+  - `src/page/lives.ts`와 `src/page/category.ts`의 차단 스트리머 필터 중복 로직을 `src/feature/block.ts`로 공통화.
+  - `src/constants/class.ts` 내 미사용 레거시 선택자 정리 및 `README/` 내 미참조 고아 이미지(0~5.png, 938KB) 정리.
+  - 최종 산출물: `dist` 1.3MB → 852KB (-34.5%), 배포 ZIP 403KB → 256KB (-36.5%).
 
 - **홈 추천 섹션 숨김 (`src/feature/layoutCleanup.ts`)**:
   - 설정 → 화면 정리에 토글 추가 (기본 OFF).

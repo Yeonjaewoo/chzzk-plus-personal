@@ -12,20 +12,7 @@ export const VIDEO_LAYOUT_ID = 'player_layout';
 export const WEBPLAYER_VIDEO = '.webplayer-internal-video';
 
 // 플레이어를 덮어주는 UI의 부모 클래스명
-export const PLAYER_UI = 'player_header';
 export const VIDEO_VIEW_BTN = '.pzp-pc-viewmode-button';
-export const VIDEO_FULL_BTN = '.pzp-pc-fullscreen-button__icon';
-export const VIDEO_VOLUME_BTN = '.pzp-pc-volume-button__icon';
-export const VIDEO_CONTAINER = byClass('live_chatting_container__');
-export const VIDEO_CHAT_CLOSE_BTN = byClass('live_chatting_header_button__');
-// @deprecated 클래스명 비교 대신 isTypingTarget(utils/dom) 사용. 호환을 위해 유지.
-export const INPUT_UI_LIST = [
-  'live_chatting_input_input__2F3Et',
-  'search_input__tKVgq',
-  'czp-storage-form-input',
-  'live_chatting_donation_message_input__3X7ug',
-  'live_chatting_popup_donation_mission_input_text__ZqIZr',
-];
 export const VIDEO_PIP_BTN = '.pzp-pip-button';
 
 // 툴바 (상단 헤더 우측 영역). 치지직이 css-module 단축형으로 바꾸기 전 webpack 클래스는
@@ -37,7 +24,6 @@ export const SECTION_TOOLBAR = '#header > *:has(button), header > *:has(button),
 export const SIDEBAR = '#sidebar';
 export const SIDEBAR_MENU = '#sidebar nav'; // 좌측 사이드바 섹션
 export const SIDEBAR_MENU_ITEM = 'li, a[href^="/live/"], a[href^="/channel/"], a[href^="/"][href$="/"]';
-export const STREAMER_MORE_BTN = 'button[aria-label="더보기"], button[aria-expanded]';
 
 // 채팅 부모
 export const CHAT_CONTAINER = '#aside-chatting';
@@ -50,7 +36,6 @@ export const BLIND_CHAT = byClass('live_chatting_message_is_hidden__');
 export const SUBSCRIBE_CHAT = byClass('live_chatting_list_subscription__');
 export const CHEEZE_RANKING_CHAT =
   '._container_4gn4x_2, #aside-chatting [class*="_ranking_"], #aside-chatting [class*="ranking"], #aside-chatting [class*="_container_"]:has([class*="_ranking_button_"])';
-export const CHAT_BUTTON = byClass('live_chatting_message_nickname__');
 
 // 채팅 이모티콘
 export const CHAT_EMOJI_AREA = '#emoji_area';
@@ -60,9 +45,7 @@ export const EMOJI_PACK_TAB_ID_PREFIX = 'emoji_pack_id_';
 export const CHAT_EMOJI_SEARCH_ROOT_CLASS = 'czp-chat-emoji-search';
 
 // UI 정보
-export const LIVE_CONTROL_MENU = '._control_1nl77_246';
 export const VIDEO_BUTTONS = '.pzp-pc__bottom-buttons-right';
-export const REFRESH_BUTTON = `button[aria-label="새로고침"]`; //  새로고침 버튼
 // 유저(닉네임 클릭) 팝업. 현재 css-module 셀렉터 + cheese-knife 검증 webpack 폴백을 union.
 export const USER_POPUP_CONTENTS =
   '._container_10ysp_20._container_1hyev_2 ._list_1hyev_264, [class*="live_chatting_popup_profile_container__"]';
@@ -75,7 +58,6 @@ export const VOD_ASIDE = '#vod-aside';
 export const ASIDE_POPUP_CONTENTS = '#popup_contents';
 
 // 채팅
-export const CHATTING_TOOLS = '#aside-chatting';
 export const CHATTING_ACTIONS = byClass('_donation_');
 // 우리 고정 박스를 "같은 레벨"로 붙일 네이티브 고정 메시지 컨테이너 찾기 (resilient union).
 export const CHATTING_FIXED_AREA = '[class*="_fixed_"], [class*="live_chatting_list_fixed__"]';
@@ -99,7 +81,6 @@ export const CHAT_INPUT = '._input_1xxwu_59._default_1xxwu_77, [class*="live_cha
 // 포커스 용도로는 해시에 의존하지 않는 이 셀렉터를 사용한다.
 export const CHAT_INPUT_EDITABLE =
   '#aside-chatting pre[contenteditable="true"], #aside-chatting [contenteditable="true"], #aside-chatting textarea, #aside-chatting input';
-export const CHAT_USER_AREA = '._area_1qgfi_49';
 
 // 동영상 Card UI
 export const VIDEO_CARD_LIST = '.component_list__DNd2B'; // 라이브 페이지의 비디오 ul

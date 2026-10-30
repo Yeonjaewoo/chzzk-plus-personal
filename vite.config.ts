@@ -1,6 +1,5 @@
 import { resolve } from 'node:path';
 import { defineConfig, type Plugin } from 'vite';
-import svgr from 'vite-plugin-svgr';
 import react from '@vitejs/plugin-react-swc';
 import { crx } from '@crxjs/vite-plugin';
 
@@ -46,13 +45,22 @@ export default defineConfig({
   define: {
     __CZP_BUILD_INFO__: JSON.stringify(BUILD_INFO),
   },
-  plugins: [svgr(), react(), crx({ manifest }), mainWorldAdSkipManifest(), buildInfoFile()],
+  resolve: {
+    alias: {
+      'hls.js': 'hls.js/dist/hls.light.mjs',
+    },
+  },
+  plugins: [react(), crx({ manifest }), mainWorldAdSkipManifest(), buildInfoFile()],
   build: {
     rollupOptions: {
       output: {
-        manualChunks: {
-          'vendor-react': ['react', 'react-dom'],
-          'vendor-hls': ['hls.js'],
+        manualChunks(id) {
+          if (id.includes('node_modules/react') || id.includes('node_modules/react-dom')) {
+            return 'vendor-react';
+          }
+          if (id.includes('node_modules/hls.js')) {
+            return 'vendor-hls';
+          }
         },
       },
     },
