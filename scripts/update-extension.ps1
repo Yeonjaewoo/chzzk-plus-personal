@@ -1,4 +1,4 @@
-<#
+﻿<#
 .SYNOPSIS
 치즈 플러스(Cheese Plus)의 최신 릴리스 zip을 내려받아 Chrome/Edge/Whale에
 로드된 압축해제 확장 폴더를 갱신한다.
