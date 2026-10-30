@@ -193,7 +193,7 @@ describe('sidebar preview', () => {
     const sidebar = document.querySelector('#sidebar')!;
     await mouse(sidebar.querySelector('span')!, 'mouseover');
 
-    const uptimeEl = document.querySelector<HTMLSpanElement>('.czp-preview-uptime');
+    const uptimeEl = document.querySelector<HTMLSpanElement>('.czp-preview-footer .czp-preview-uptime');
     expect(uptimeEl).not.toBeNull();
     expect(uptimeEl!.textContent).toBe('00:30:00');
 

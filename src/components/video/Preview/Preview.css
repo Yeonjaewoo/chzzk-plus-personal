@@ -1,7 +1,7 @@
 .czp-preview {
   position: fixed;
-  width: 420px;
-  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.75), 0 0 0 1px rgba(255, 255, 255, 0.08);
+  width: 440px;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.8), 0 0 0 1px rgba(255, 255, 255, 0.08);
   z-index: 9999;
   border-radius: 8px;
   overflow: hidden;
@@ -26,7 +26,7 @@
   background: #000;
 }
 
-/* ── 1-1. 좌상단: LIVE 및 업타임 뱃지 ───────────────────────── */
+/* ── 1-1. 좌상단: LIVE 뱃지 ───────────────────────── */
 .czp-preview-badge-group {
   position: absolute;
   top: 8px;
@@ -40,7 +40,7 @@
   border-radius: 4px;
   font-size: 11px;
   line-height: 1;
-  font-weight: 600;
+  font-weight: 700;
   letter-spacing: 0.3px;
   pointer-events: none;
   z-index: 2;
@@ -72,12 +72,6 @@
 .czp-preview-live-tag {
   color: #ff334b;
   font-weight: 700;
-}
-
-.czp-preview-uptime {
-  color: #f3f4f6;
-  font-variant-numeric: tabular-nums;
-  margin-left: 2px;
 }
 
 /* ── 1-2. 우상단: 이동 및 핀 액션 버튼 ───────────────────────── */
@@ -148,7 +142,7 @@
   align-items: center;
   gap: 8px;
   padding: 8px 12px;
-  background: linear-gradient(transparent, rgba(0, 0, 0, 0.8));
+  background: linear-gradient(transparent, rgba(0, 0, 0, 0.85));
   opacity: 0;
   transition: opacity 0.15s ease-in-out;
   z-index: 2;
@@ -193,19 +187,20 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* ── 2. 하단 정보 영역: 방송 제목 ───────────────────────── */
+/* ── 2. 하단 정보 영역: 제목 및 업타임 ───────────────────────── */
 .czp-preview-footer {
-  padding: 8px 12px 10px;
+  padding: 10px 14px 12px;
   background: #18191c;
   border-top: 1px solid rgba(255, 255, 255, 0.05);
   cursor: move;
   user-select: none;
 }
 
+/* 올인원 스타일: 제목 폰트 크기 확대 및 가독성 개선 */
 .czp-preview-title {
-  color: #e5e7eb;
-  font-size: 13px;
-  font-weight: 500;
+  color: #ffffff;
+  font-size: 15px;
+  font-weight: 600;
   line-height: 1.35;
   text-align: left;
   display: -webkit-box;
@@ -214,4 +209,33 @@
   overflow: hidden;
   text-overflow: ellipsis;
   word-break: break-word;
+}
+
+/* 제목 바로 아래 위치하는 업타임 행 */
+.czp-preview-uptime-row {
+  margin-top: 7px;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 12px;
+  line-height: 1;
+}
+
+.czp-preview-uptime-icon {
+  width: 13px;
+  height: 13px;
+  color: #9ea0a6;
+  flex-shrink: 0;
+}
+
+.czp-preview-uptime-label {
+  color: #8b8e96;
+  font-weight: 400;
+}
+
+.czp-preview-uptime {
+  color: #00ffa3;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.3px;
 }

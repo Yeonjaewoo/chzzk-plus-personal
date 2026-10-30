@@ -274,15 +274,14 @@ export default function Preview() {
       onMouseEnter={cancelHide}
       onMouseLeave={scheduleHide}
     >
-      {/* 1. 상단 미디어 영역 (비디오 + LIVE/업타임 뱃지 + 이동/핀 버튼 + 볼륨 컨트롤) */}
+      {/* 1. 상단 미디어 영역 (비디오 + LIVE 뱃지 + 이동/핀 버튼 + 볼륨 컨트롤) */}
       <div className="czp-preview-media">
         <video ref={videoRef} className="czp-preview-video" muted playsInline autoPlay disablePictureInPicture />
 
-        {/* 좌상단: LIVE 뱃지 및 방송 업타임 */}
+        {/* 좌상단: LIVE 뱃지 */}
         <div className="czp-preview-badge-group">
           <span className="czp-preview-live-dot" aria-hidden="true" />
           <span className="czp-preview-live-tag">LIVE</span>
-          {uptime ? <span className="czp-preview-uptime">{uptime}</span> : null}
         </div>
 
         {/* 우상단: 드래그 이동 핸들 & 핀 고정 버튼 */}
@@ -370,11 +369,30 @@ export default function Preview() {
         </div>
       </div>
 
-      {/* 2. 하단 정보 영역: 제목이 영상 밑으로 배치되며, 드래그 이동 지원 */}
+      {/* 2. 하단 정보 영역: 제목이 영상 밑으로 배치되며, 제목 아래 업타임 표시 (드래그 이동 지원) */}
       <div className="czp-preview-footer" onMouseDown={startMove}>
         <div className="czp-preview-title" title={title}>
           {title || '방송 제목 정보 없음'}
         </div>
+        {uptime ? (
+          <div className="czp-preview-uptime-row">
+            <svg
+              className="czp-preview-uptime-icon"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              aria-hidden="true"
+            >
+              <circle cx="12" cy="12" r="10" />
+              <polyline points="12 6 12 12 16 14" />
+            </svg>
+            <span className="czp-preview-uptime-label">방송 시간</span>
+            <span className="czp-preview-uptime">{uptime}</span>
+          </div>
+        ) : null}
       </div>
     </div>
   );
