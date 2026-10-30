@@ -15,6 +15,8 @@ import {
   CHZZK_NOTICE_API_URL,
   CHZZK_NOTICE_PAGE_URL,
   LAYOUT_HEADER_TAB_OPTIONS,
+  LAYOUT_HOME_DEFAULT_RECOMMEND_IMAGE,
+  LAYOUT_HOME_HIDDEN_SECTION_TITLE_PATTERN,
   LAYOUT_HOME_HIDDEN_SECTION_TITLES,
   LAYOUT_MENU_OPTIONS,
   type LayoutHeaderTabKey,
@@ -399,6 +401,13 @@ const getSectionHeadingTexts = (section: Element): string[] => {
   return labels;
 };
 
+const getSectionFallbackTitle = (section: Element): string => {
+  // 일부 추천 슬롯은 제목이 header 바로 아래가 아니라 한 단계 더 들어가 있다.
+  // 카드 제목과 헷갈리지 않도록 문서 순서상 첫 제목 요소만 후보로 쓴다.
+  const heading = section.querySelector('strong, h1, h2, h3, h4');
+  return heading?.textContent?.replace(/\s+/g, ' ').trim() ?? '';
+};
+
 const getSectionAriaLabel = (section: Element): string => {
   return section.getAttribute('aria-label')?.replace(/\s+/g, ' ').trim() ?? '';
 };
@@ -421,7 +430,23 @@ const getSectionTabTexts = (section: Element): string[] => {
 };
 
 const matchesHomeHiddenSectionTitle = (text: string): boolean => {
-  return HOME_HIDDEN_SECTION_TITLE_KEYS.has(normalizeLayoutText(text));
+  const normalized = normalizeLayoutText(text);
+  return HOME_HIDDEN_SECTION_TITLE_KEYS.has(normalized) || LAYOUT_HOME_HIDDEN_SECTION_TITLE_PATTERN.test(normalized);
+};
+
+const isDefaultRecommendGroup = (section: Element): boolean => {
+  // 수동 추천 그룹은 제목 없이 아트워크에 '치지직 추천 콘텐츠' 문구가 들어간다.
+  // 그룹마다 붙는 숨김용 탭 제목(id=...-tablist-title)의 부모가 아트워크 영역이다.
+  const tablistTitle = section.querySelector('[id$="-tablist-title"]');
+  const visual = tablistTitle?.parentElement;
+  if (!(visual instanceof HTMLElement)) return false;
+
+  // 커스텀 그룹은 inline 배경 이미지를 쓰고, 기본 그룹은 기본 이미지(pc_group_default)를 쓴다.
+  const inlineBackground = visual.style.backgroundImage;
+  const computedBackground = typeof getComputedStyle === 'function' ? getComputedStyle(visual).backgroundImage : '';
+  const background = inlineBackground || computedBackground;
+
+  return background === '' || background.includes(LAYOUT_HOME_DEFAULT_RECOMMEND_IMAGE);
 };
 
 const applyHomeSectionHiding = (): void => {
@@ -433,15 +458,17 @@ const applyHomeSectionHiding = (): void => {
 
   for (const section of Array.from(root.querySelectorAll<HTMLElement>('section'))) {
     const headingTexts = getSectionHeadingTexts(section);
+    const fallbackTitle = headingTexts.length === 0 ? getSectionFallbackTitle(section) : '';
     const ariaLabel = getSectionAriaLabel(section);
     const matchesHeading =
       (ariaLabel !== '' && matchesHomeHiddenSectionTitle(ariaLabel)) ||
-      headingTexts.some(matchesHomeHiddenSectionTitle);
+      headingTexts.some(matchesHomeHiddenSectionTitle) ||
+      (fallbackTitle !== '' && matchesHomeHiddenSectionTitle(fallbackTitle));
 
     // 제목이 있는 섹션은 제목만 신뢰한다. 탭 이름만으로 다른 콘텐츠를 통째로 숨기지 않는다.
     const matchesTab = headingTexts.length === 0 && getSectionTabTexts(section).some(matchesHomeHiddenSectionTitle);
 
-    if (matchesHeading || matchesTab) hideElement(section);
+    if (matchesHeading || matchesTab || isDefaultRecommendGroup(section)) hideElement(section);
   }
 };
 

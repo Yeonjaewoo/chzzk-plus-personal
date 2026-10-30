@@ -323,7 +323,7 @@ const LayoutCleanupSettings = () => {
         <ToggleRow
           id={LAYOUT_HIDE_HOME_RECOMMEND}
           title="홈 추천 섹션 숨김"
-          description="홈 화면의 '추천콘텐츠'와 '이런 채널도 마음에 드실 거예요!' 섹션을 숨깁니다"
+          description="홈 화면의 '치지직 추천 콘텐츠' 묶음과 '이런 채널도 마음에 드실 거예요!' 섹션을 숨깁니다"
           checked={hideHomeRecommend}
           onChange={() => toggleBoolean(LAYOUT_HIDE_HOME_RECOMMEND, hideHomeRecommend, setHideHomeRecommend)}
         />

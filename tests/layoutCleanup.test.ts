@@ -135,6 +135,25 @@ const addHomeSections = () => {
 
 const homeSection = (main: HTMLElement, name: string) => main.querySelector<HTMLElement>(`[data-test="${name}"]`)!;
 
+const addRecommendGroup = (main: HTMLElement, name: string, customArtwork: boolean): HTMLElement => {
+  const section = document.createElement('section');
+  section.dataset.test = name;
+  const background = customArtwork ? ` style="background-image: url('https://example.com/group.png')"` : '';
+  section.innerHTML = `
+    <div class="_container_dxkkn_1">
+      <div class="_visual_dxkkn_9"${background}>
+        <span class="blind" id="${name}-tablist-title">수동추천 그룹핑 타이틀</span>
+      </div>
+      <div class="_content_dxkkn_18">
+        <div role="tablist">
+          <button type="button" role="tab"><span class="_text_dxkkn_82">삼국지 같이보기</span></button>
+        </div>
+      </div>
+    </div>`;
+  main.append(section);
+  return section;
+};
+
 afterEach(() => {
   resetLayoutCleanup();
   document.body.replaceChildren();
@@ -283,6 +302,76 @@ describe('홈 추천 섹션 숨김', () => {
   it('제목의 공백 차이를 무시하고 숨긴다', () => {
     const main = addHomeSections();
     homeSection(main, 'recommend-content').querySelector('strong')!.textContent = '  추천 콘텐츠  ';
+
+    applyLayoutCleanup(makeSettings({ hideHomeRecommend: true }));
+
+    expect(homeSection(main, 'recommend-content').getAttribute(LAYOUT_HIDDEN_ATTR)).toBe('true');
+  });
+
+  it("'컨텐츠' 표기도 숨긴다", () => {
+    const main = addHomeSections();
+    homeSection(main, 'recommend-content').querySelector('strong')!.textContent = '추천컨텐츠';
+
+    applyLayoutCleanup(makeSettings({ hideHomeRecommend: true }));
+
+    expect(homeSection(main, 'recommend-content').getAttribute(LAYOUT_HIDDEN_ATTR)).toBe('true');
+  });
+
+  it('제목이 한 단계 더 들어가 있어도 숨긴다', () => {
+    const main = addHomeSections();
+    const header = homeSection(main, 'recommend-content').querySelector('div')!;
+    header.innerHTML = '<div class="_title_row_15p9d_2"><strong class="_title_15p9d_10">추천컨텐츠</strong></div>';
+
+    applyLayoutCleanup(makeSettings({ hideHomeRecommend: true }));
+
+    expect(homeSection(main, 'recommend-content').getAttribute(LAYOUT_HIDDEN_ATTR)).toBe('true');
+  });
+
+  it('카드 제목만으로 다른 섹션을 숨기지 않는다', () => {
+    const main = addHomeSections();
+    const section = homeSection(main, 'other');
+    section.querySelector('strong')!.remove();
+    section
+      .querySelector('div')!
+      .insertAdjacentHTML('beforeend', '<div class="_card_15p9d_30"><strong>추천컨텐츠 모음</strong></div>');
+
+    applyLayoutCleanup(makeSettings({ hideHomeRecommend: true }));
+
+    expect(section.hasAttribute(LAYOUT_HIDDEN_ATTR)).toBe(false);
+  });
+
+  it('카드 제목이 있는 수동 추천 그룹도 탭 이름으로 숨긴다', () => {
+    const main = addHomeSections();
+    homeSection(main, 'manual-group-target')
+      .querySelector('div')!
+      .insertAdjacentHTML('beforeend', '<div class="_card_15p9d_30"><strong>채널 이름</strong></div>');
+
+    applyLayoutCleanup(makeSettings({ hideHomeRecommend: true }));
+
+    expect(homeSection(main, 'manual-group-target').getAttribute(LAYOUT_HIDDEN_ATTR)).toBe('true');
+  });
+
+  it('기본 아트워크를 쓰는 치지직 추천 콘텐츠 묶음을 숨긴다', () => {
+    const main = addHomeSections();
+    const group = addRecommendGroup(main, 'default-group', false);
+
+    applyLayoutCleanup(makeSettings({ hideHomeRecommend: true }));
+
+    expect(group.getAttribute(LAYOUT_HIDDEN_ATTR)).toBe('true');
+  });
+
+  it('커스텀 아트워크가 있는 추천 묶음은 숨기지 않는다', () => {
+    const main = addHomeSections();
+    const group = addRecommendGroup(main, 'custom-group', true);
+
+    applyLayoutCleanup(makeSettings({ hideHomeRecommend: true }));
+
+    expect(group.hasAttribute(LAYOUT_HIDDEN_ATTR)).toBe(false);
+  });
+
+  it("제목이 '치지직 추천 콘텐츠'여도 숨긴다", () => {
+    const main = addHomeSections();
+    homeSection(main, 'recommend-content').querySelector('strong')!.textContent = '치지직 추천 콘텐츠';
 
     applyLayoutCleanup(makeSettings({ hideHomeRecommend: true }));
 
