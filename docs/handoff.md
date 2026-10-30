@@ -10,7 +10,7 @@
 
 - **프로젝트**: 치지직 플러스(`cheese-plus`) 개인 포크 (**비배포·개인용**)
 - **저장소**: `https://github.com/Yeonjaewoo/chzzk-plus-personal` (private)
-- **기준/현재 버전**: 업스트림 v2.0.8 → **현재 v2.8.4** (미리보기 저지연 LL-HLS 우선 재생 및 지연시간 단축)
+- **기준/현재 버전**: 업스트림 v2.0.8 → **현재 v2.8.5** (중복 latest 롤링 릴리스 제거 및 GitHub 최신 릴리스 단일화)
 - **외부 참조**: `reference/` 폴더에 "올인원 리뉴얼(치즈 종합 도구 1.0.0)" 빌드 코드 보관 중 (.gitignore)
 
 ---
@@ -53,7 +53,8 @@
 | **v2.8.1** | `88fca35` | 텍스트 제목이 없는 기본 아트워크(`pc_group_default.png`) 추천 묶음 숨김 보정 |
 | **v2.8.2** | `0aa8490` | 팔로잉 채널 호버 미리보기 UI 구 올인원 개편 (제목 하단 이동, 방송 업타임 실시간 표시) |
 | **v2.8.3** | `c7df2b7` | 호버 미리보기 방송 제목 크기 확대(15px bold) 및 방송 업타임을 제목 아래 행으로 재배치 |
-| **v2.8.4** | - | 호버 미리보기 저지연 LL-HLS 트랙 우선 재생 및 Hls.js 저지연 옵션 튜닝 (스트림 딜레이 단축) |
+| **v2.8.4** | `11e5a25` | 호버 미리보기 저지연 LL-HLS 트랙 우선 재생 및 Hls.js 저지연 옵션 튜닝 (스트림 딜레이 단축) |
+| **v2.8.5** | - | 중복 latest 롤링 릴리스 생성 제거 및 업데이터 엔드포인트를 GitHub 공식 latest release로 단일화 |
 
 ---
 
@@ -65,10 +66,10 @@
   - v2.8.1 보정: 그림 아트워크 기반 수동 추천 그룹(`isDefaultRecommendGroup()`) 중 기본 이미지(`pc_group_default.png`)를 사용하는 묶음 판별 숨김 처리. (커스텀 대회/이벤트 배너는 보존)
   - `data-czp-layout-hidden="true"` 속성과 전용 인라인 `<style>`로 제어하여 옵저버 루프 방지.
 
-- **사이드바 호버 미리보기 저지연 재생 (`src/utils/stream.ts`, `src/components/video/Preview/Preview.tsx`)**:
-  - 치지직 `livePlaybackJson`에서 일반 HLS(10~15초 지연) 대신 저지연 LL-HLS(`mediaId === 'LLHLS' || latency === 'lowLatency'`)를 최우선 선택하도록 개선.
-  - HLS.js 저지연 옵션 주입: `lowLatencyMode: true`, `liveSyncPosition: true`, `liveMaxLatencyDurationCount: 3`, `maxBufferLength: 4`, `startPosition: -1` 등을 적용하여 실제 방송과의 지연시간(딜레이)을 최소화.
-  - 저지연 트랙 우선 선택 단위 테스트 2개 추가 (전체 169개 테스트 통과).
+- **릴리스 배포 단일화 (`.github/workflows/build-release.yml`, 업데이터 스크립트)**:
+  - 릴리스 목록 중간에 불필요하게 노출되던 `Latest build (태그: latest)` 롤링 릴리스 생성 스텝 제거.
+  - Windows/macOS 업데이터(`update-extension.ps1`, `update-extension.sh`)가 GitHub 공식 최신 릴리스 엔드포인트(`releases/latest`)를 직접 참조하도록 표준화.
+  - 기존 원격 저장소에 남아있던 `latest` 릴리스 및 태그 삭제 완료.
 
 ---
 

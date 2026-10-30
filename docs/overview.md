@@ -4,7 +4,7 @@
 
 - **이름**: 치즈 플러스 (Cheese Plus) — 치지직 웹 확장 Chrome 확장 프로그램
 - **저장소**: `Yeonjaewoo/chzzk-plus-personal` (private), 포크 기준 업스트림 `kyechan99/chzzk-plus` v2.0.8
-- **확장 버전**: 2.8.4 (manifest.json / package.json)
+- **확장 버전**: 2.8.5 (manifest.json / package.json)
 - **Manifest**: Chrome Manifest V3
 - **라이선스**: MIT (원작자 표기 유지)
 

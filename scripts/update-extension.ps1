@@ -1,4 +1,4 @@
-﻿<#
+<#
 .SYNOPSIS
 치즈 플러스(Cheese Plus)의 최신 릴리스 zip을 내려받아 Chrome/Edge/Whale에
 로드된 압축해제 확장 폴더를 갱신한다.
@@ -413,9 +413,9 @@ function Download-ReleaseArchive {
 
     $gh = Get-Command gh -ErrorAction SilentlyContinue
     if ($null -ne $gh) {
-        Write-Step 'GitHub CLI 로 latest 릴리스 다운로드'
+        Write-Step 'GitHub CLI 로 최신 릴리스 다운로드'
         try {
-            & $gh.Source release download latest -R $Repo -p $AssetName -D $Destination --clobber
+            & $gh.Source release download -R $Repo -p $AssetName -D $Destination --clobber
             if ($LASTEXITCODE -eq 0 -and (Test-Path -LiteralPath $assetPath)) {
                 return $assetPath
             }
@@ -442,8 +442,8 @@ function Download-ReleaseArchive {
         'User-Agent'  = 'cheese-plus-updater'
     }
 
-    Write-Step 'GitHub API 로 latest 릴리스 조회'
-    $release = Invoke-RestMethod -Uri "https://api.github.com/repos/$Repo/releases/tags/latest" -Headers $headers -UseBasicParsing
+    Write-Step 'GitHub API 로 최신 릴리스 조회'
+    $release = Invoke-RestMethod -Uri "https://api.github.com/repos/$Repo/releases/latest" -Headers $headers -UseBasicParsing
     $asset = @($release.assets) | Where-Object { $_.name -eq $AssetName } | Select-Object -First 1
     if ($null -eq $asset) {
         throw "릴리스에서 $AssetName 을 찾지 못했습니다."

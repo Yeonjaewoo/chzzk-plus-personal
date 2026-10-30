@@ -122,26 +122,13 @@ jobs:
             gh release delete "$tag" --yes --cleanup-tag
           fi
 
+          # 구 롤링 릴리스(latest)가 남아있다면 삭제 정리한다.
+          if gh release view latest >/dev/null 2>&1; then
+            gh release delete latest --yes --cleanup-tag
+          fi
+
           gh release create "$tag" chzzk-plus-extension.zip scripts/update-extension.ps1 scripts/update-extension.cmd update-extension-macos.zip \
             --title "v${VERSION}" \
             --notes-file "$VERSION_NOTES" \
             --target "$GITHUB_SHA" \
             --latest
-
-      - name: Publish latest build
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          set -euo pipefail
-
-          # 자동 업데이터가 받는 롤링 릴리스. 버전 릴리스와 달리 매 빌드마다
-          # 태그를 현재 커밋으로 다시 만든다.
-          if gh release view latest >/dev/null 2>&1; then
-            gh release delete latest --yes --cleanup-tag
-          fi
-
-          gh release create latest chzzk-plus-extension.zip scripts/update-extension.ps1 scripts/update-extension.cmd update-extension-macos.zip \
-            --title "Latest build (v${VERSION} · ${SHORT_SHA})" \
-            --notes-file "$LATEST_NOTES" \
-            --target "$GITHUB_SHA" \
-            --latest=false

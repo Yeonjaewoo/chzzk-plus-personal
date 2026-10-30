@@ -316,8 +316,8 @@ download_release_archive() {
     mkdir -p "$destination"
 
     if command -v gh >/dev/null 2>&1; then
-        log_step 'GitHub CLI로 latest 릴리스 다운로드'
-        if gh release download latest -R "$REPO" -p "$ASSET_NAME" -D "$destination" --clobber >/dev/null 2>&1 \
+        log_step 'GitHub CLI로 최신 릴리스 다운로드'
+        if gh release download -R "$REPO" -p "$ASSET_NAME" -D "$destination" --clobber >/dev/null 2>&1 \
             && [ -f "$asset_path" ]; then
             printf '%s\n' "$asset_path"
             return 0
@@ -331,14 +331,14 @@ download_release_archive() {
     fi
 
     local release_json="$destination/release.json"
-    log_step 'GitHub API로 latest 릴리스 조회'
+    log_step 'GitHub API로 최신 릴리스 조회'
     if ! curl -fsSL \
         -H "Authorization: Bearer $auth_token" \
         -H 'Accept: application/vnd.github+json' \
         -H 'User-Agent: cheese-plus-updater' \
         -o "$release_json" \
-        "https://api.github.com/repos/$REPO/releases/tags/latest"; then
-        die 'latest 릴리스 조회에 실패했습니다.'
+        "https://api.github.com/repos/$REPO/releases/latest"; then
+        die '최신 릴리스 조회에 실패했습니다.'
     fi
 
     local download_url
