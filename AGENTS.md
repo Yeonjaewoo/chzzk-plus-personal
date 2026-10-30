@@ -1,4 +1,18 @@
+<!--
+원본 보관: AGENTS.original.md
+사용자가 "AGENTS.md 원복해줘"라고 요청하면 즉시 AGENTS.original.md 내용으로 이 파일을 덮어써서 복원합니다.
+-->
+
 # 치지직 플러스 에이전트 가이드
+
+## 새 세션 시작 지침 (Session Bootstrap)
+새 대화나 새 세션이 시작되면 아래 사항을 가장 먼저 준수합니다:
+1. **인계 문서 우선 확인**: `docs/handoff.md`를 최우선으로 읽고 현재 버전, 확정 요구사항, 진행 상태 및 예정 작업을 파악합니다.
+2. **실행 환경**: Mac 환경에서 실행 시 `PATH`에 `/opt/homebrew/bin`을 포함하거나 `npx --yes yarn@1.22.22 <명령어>`를 사용합니다.
+3. **참조 리소스**:
+   - `reference/`: "올인원 리뉴얼"(치즈 종합 도구 1.0.0) 빌드 해제 코드가 위치하며, 기능 이식 시 `injected.js`, `content.js`, `options.json`을 분석하여 참고합니다.
+   - `docs/feature-comparison.md`: 기존 "치지직 올인원(1.5.1)"과 "치지직 플러스" 간의 상세 기능 비교표입니다.
+4. **컨텍스트 관리**: 다량의 파일 탐색이나 복잡한 분석 시 메인 대화창 컨텍스트 오염을 막기 위해 서브에이전트 기능을 지원하는 도구(안티그래비티 등)에서는 이를 적극 활용합니다.
 
 ## 프로젝트 개요
 
@@ -14,6 +28,7 @@
 - `src/components/`: 설정 화면과 주입 UI용 React 컴포넌트입니다.
 - `src/utils/`: DOM 탐색, observer, storage, 치지직 데이터 접근 등의 공용 도우미입니다.
 - `tests/`: Vitest와 jsdom 기반 회귀 테스트입니다.
+- `reference/`: 올인원 리뉴얼(치즈 종합 도구) 코드 참조 폴더 (.gitignore).
 
 ## 작업 원칙
 
@@ -31,17 +46,19 @@
 작업 중에는 관련 테스트를 먼저 실행하고, TypeScript·확장 기능·UI 변경을 마무리하기 전에 다음을 실행합니다.
 
 ```sh
-yarn test
-yarn lint
-yarn build
+export PATH="/opt/homebrew/bin:$PATH"
+npx --yes yarn@1.22.22 test
+npx --yes yarn@1.22.22 lint
+npx --yes yarn@1.22.22 build
 ```
 
-새 기능 또는 DOM 회귀 수정에는 가능하면 `tests/`에 jsdom 회귀 테스트를 추가합니다. 실제 치지직 UI 동작은 자동 테스트만으로 보장할 수 없으므로, 변경한 페이지·라이브/다시보기 상태·설정 저장 동작을 수동으로 확인한 내용도 PR에 적습니다.
+새 기능 또는 DOM 회귀 수정에는 가능하면 `tests/`에 jsdom 회귀 테스트를 추가합니다. 실제 치지직 UI 동작은 자동 테스트만으로 보장할 수 없으므로, 변경한 페이지·라이브/다시보기 상태·설정 저장 동작을 수동으로 확인한 내용도 커밋/PR에 적습니다.
 
-## PR 규칙
+## 커밋 및 릴리스 배포 규칙
 
-- 제목은 Conventional Commit 형식(`feat:`, `fix:`, `docs:`, `chore:` 등)으로 작성합니다.
-- 사용자에게 보이는 기능 변화, manifest/권한 변화, 치지직 DOM 의존성, 호환성 위험과 검증 결과를 설명합니다.
+- 커밋 제목은 Conventional Commit 형식(`feat:`, `fix:`, `docs:`, `chore:` 등)으로 작성합니다.
+- **상세 본문 필수**: 커밋 본문의 bullet 목록이 GitHub Actions에서 릴리스 노트의 상세 내역으로 자동 렌더링되므로, 무엇이/왜/어떻게 변경되었는지를 본문에 충실하게 작성합니다.
+- `main` 브랜치에 push하면 GitHub Actions가 빌드·테스트 후 `chzzk-plus-extension.zip`과 macOS/Windows 업데이터를 릴리스에 자동 배포합니다.
 - 기능 변경과 대규모 리팩터링은 가능하면 분리합니다.
 
 ## 코드 리뷰 우선순위
