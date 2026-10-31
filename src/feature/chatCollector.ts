@@ -98,19 +98,7 @@ export const createCollectorPanel = (): HTMLElement => {
     updateBadgeCount(0);
   });
 
-  const closeBtn = document.createElement('button');
-  closeBtn.type = 'button';
-  closeBtn.className = 'czp-collector-btn-text';
-  closeBtn.textContent = '✕';
-  closeBtn.title = '모아보기 닫기 (Ctrl+Shift+K)';
-  closeBtn.addEventListener('click', e => {
-    e.preventDefault();
-    e.stopPropagation();
-    toggleCollector(false);
-  });
-
   actions.appendChild(clearBtn);
-  actions.appendChild(closeBtn);
   header.appendChild(titleArea);
   header.appendChild(actions);
 

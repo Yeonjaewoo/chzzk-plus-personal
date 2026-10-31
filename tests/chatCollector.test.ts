@@ -207,6 +207,8 @@ describe('Chat Collector Filtering & DOM', () => {
     expect(getCollectorPanel()).not.toBeNull();
     expect(panel.querySelector('.czp-collector-count')?.textContent).toBe('0개');
     expect(panel.querySelector('.czp-collector-clear-btn')).not.toBeNull();
+    // 닫기 ✕ 버튼은 제거되고 지우기 버튼만 맨 우측에 남아야 함
+    expect(panel.querySelector('.czp-collector-topbar button:not(.czp-collector-clear-btn)')).toBeNull();
     expect(panel.querySelector('.czp-collector-resize-handle')).not.toBeNull();
     expect(panel.querySelector('.czp-collector-list')).not.toBeNull();
 
