@@ -257,8 +257,15 @@ export const unmountCollectorPanel = (): void => {
 export const findChatTitleElement = (container: HTMLElement): HTMLElement | null => {
   const elements = Array.from(container.querySelectorAll<HTMLElement>('*'));
   for (const el of elements) {
-    if (el.closest('[role="log"], input, textarea, form, .czp-collector-panel, .czp-collector-topbar')) continue;
-    if (el.children.length === 0 && el.textContent?.trim() === '채팅') {
+    if (
+      el.closest(
+        '[role="log"], input, textarea, form, .czp-collector-panel, .czp-collector-topbar, [class*="popup"], [class*="layer"], [class*="predict"], [class*="vote"], [class*="mission"], #popup_contents',
+      )
+    ) {
+      continue;
+    }
+    const text = el.textContent?.trim() || '';
+    if (el.children.length === 0 && (text === '채팅' || text.toLowerCase() === 'chat')) {
       return el;
     }
   }
@@ -288,26 +295,45 @@ export const findChatHeader = (): HTMLElement | null => {
     }
   }
 
-  // 모아보기 자체 패널, 고정핀/미션/중계정보/랭킹 박스, 메시지 가상 리스트 배제
+  // 모아보기 자체 패널, 고정핀/미션/중계정보/승부예측/투표/랭킹/팝업 레이어, 메시지 가상 리스트 배제
   const isInvalidCandidate = (el: Element): boolean => {
     if (el.closest(`#${COLLECTOR_PANEL_ID}, .czp-collector-panel`)) return true;
     if (
       el.closest(
-        '[class*="fixed"], [class*="mission"], [class*="pin"], [class*="relay"], [class*="match"], [class*="ranking"], [class*="popup"], [class*="donation"]',
+        [
+          '[class*="fixed"]',
+          '[class*="mission"]',
+          '[class*="pin"]',
+          '[class*="relay"]',
+          '[class*="match"]',
+          '[class*="ranking"]',
+          '[class*="popup"]',
+          '[class*="layer"]',
+          '[class*="donation"]',
+          '[class*="predict"]',
+          '[class*="vote"]',
+          '[class*="poll"]',
+          '[class*="game"]',
+          '#popup_contents',
+        ].join(', '),
       )
     ) {
       return true;
     }
     if (el.closest('[role="log"]')) return true;
+
+    // 승부예측, 투표, 미션, 후원하기, 프로필 등 팝업/레이어 텍스트 감지
+    const text = el.textContent?.trim() || '';
+    if (/승부예측|투표|미션|후원하기|프로필|규칙/.test(text) && !text.includes('채팅')) {
+      return true;
+    }
     return false;
   };
 
-  // 2. 헤더 컨테이너 셀렉터 탐색
+  // 2. 헤더 컨테이너 셀렉터 탐색 (승부예측 등 일반 _header_ 제외, 네이티브 채팅 헤더만 한정)
   const selectors = [
     ':is([class*="live_chatting_header_container"], [class*="_header_container_"])',
     '[class*="live_chatting_header"]',
-    '[class*="_header_"]',
-    'header',
   ];
   for (const sel of selectors) {
     const candidates = Array.from(container.querySelectorAll<HTMLElement>(sel)).filter(
@@ -348,19 +374,25 @@ export const findChatHeader = (): HTMLElement | null => {
 
 export const mountHeaderButton = (): void => {
   if (!isEnabled || !isIconEnabled) {
-    document.getElementById(COLLECTOR_BTN_ID)?.remove();
+    document.querySelectorAll(`#${COLLECTOR_BTN_ID}`).forEach(el => el.remove());
     return;
   }
 
   const header = findChatHeader();
-  if (!header) return;
+  if (!header) {
+    // 채팅 헤더가 DOM에 없거나 승부예측 등 팝업 레이어로 덮여 있는 경우,
+    // 혹시 남아 있는 고아 버튼들을 모두 정리하고 삽입하지 않는다.
+    document.querySelectorAll(`#${COLLECTOR_BTN_ID}`).forEach(el => el.remove());
+    return;
+  }
 
-  // 모아보기 패널 또는 고정/미션/중계 영역 내부에는 절대 버튼을 넣지 않는다.
+  // 모아보기 패널 또는 고정/미션/중계/승부예측/팝업 영역 내부에는 절대 버튼을 넣지 않는다.
   if (
     header.closest(
-      `#${COLLECTOR_PANEL_ID}, .czp-collector-panel, [class*="fixed"], [class*="mission"], [class*="pin"], [class*="relay"], [class*="match"]`,
+      `#${COLLECTOR_PANEL_ID}, .czp-collector-panel, [class*="fixed"], [class*="mission"], [class*="pin"], [class*="relay"], [class*="match"], [class*="predict"], [class*="vote"], [class*="popup"], [class*="layer"], #popup_contents`,
     )
   ) {
+    document.querySelectorAll(`#${COLLECTOR_BTN_ID}`).forEach(el => el.remove());
     return;
   }
 
@@ -371,9 +403,17 @@ export const mountHeaderButton = (): void => {
   const buttons = Array.from(header.querySelectorAll<HTMLButtonElement>('button')).filter(
     b =>
       !b.closest(
-        `#${COLLECTOR_BTN_ID}, #${COLLECTOR_PANEL_ID}, .czp-collector-panel, [class*="fixed"], [class*="mission"], [class*="pin"], [class*="relay"], [class*="match"]`,
+        `#${COLLECTOR_BTN_ID}, #${COLLECTOR_PANEL_ID}, .czp-collector-panel, [class*="fixed"], [class*="mission"], [class*="pin"], [class*="relay"], [class*="match"], [class*="predict"], [class*="vote"], [class*="popup"], [class*="layer"]`,
       ),
   );
+
+  const isCloseOrFoldButton = (b: HTMLButtonElement): boolean => {
+    const label = (b.getAttribute('aria-label') || b.getAttribute('title') || '').toLowerCase();
+    if (/접기|닫기|펼치기|fold|close/.test(label)) return true;
+    const html = b.innerHTML.toLowerCase();
+    if (html.includes('close') || html.includes('cancel')) return true;
+    return false;
+  };
 
   // "채팅" 타이틀 뒤에 위치하는 우측 버튼 후보군 우선 선별
   const rightButtons = titleEl
@@ -389,13 +429,14 @@ export const mountHeaderButton = (): void => {
   dotsBtn =
     targetCandidates.find(b => {
       const label = (b.getAttribute('aria-label') || b.getAttribute('title') || '').toLowerCase();
-      return /설정|더보기|옵션|메뉴|setting|more|option|menu/.test(label) && !/접기|닫기|펼치기|fold|close/.test(label);
+      return /설정|더보기|옵션|메뉴|setting|more|option|menu/.test(label) && !isCloseOrFoldButton(b);
     }) || null;
 
   // 2순위: 3개의 점(circle 3개 또는 dots svg)을 가진 버튼
   if (!dotsBtn) {
     dotsBtn =
       targetCandidates.find(b => {
+        if (isCloseOrFoldButton(b)) return false;
         const circles = b.querySelectorAll('circle');
         if (circles.length === 3) return true;
         const html = b.innerHTML.toLowerCase();
@@ -403,20 +444,27 @@ export const mountHeaderButton = (): void => {
       }) || null;
   }
 
-  // 3순위: 접기/닫기 버튼이 아닌 다른 버튼 중 마지막 버튼
-  if (!dotsBtn) {
-    const nonFoldButtons = targetCandidates.filter(b => {
+  // 3순위: 접기/닫기 버튼이 아닌 다른 버튼 중 마지막 버튼 (세로 3점 또는 설정)
+  const nonFoldButtons = targetCandidates.filter(b => !isCloseOrFoldButton(b));
+  if (!dotsBtn && nonFoldButtons.length > 0) {
+    dotsBtn = nonFoldButtons[nonFoldButtons.length - 1];
+  }
+
+  // 4순위: 닫기(close)가 아닌 접기(fold) 버튼이 존재하는 경우 폴백 (닫기 ✕ 버튼은 절대 대상이 되지 않음)
+  if (!dotsBtn && targetCandidates.length > 0) {
+    const foldButtons = targetCandidates.filter(b => {
       const label = (b.getAttribute('aria-label') || b.getAttribute('title') || '').toLowerCase();
-      return !/접기|닫기|펼치기|fold|close/.test(label);
+      return /접기|fold/.test(label) && !/닫기|close/.test(label);
     });
-    if (nonFoldButtons.length > 0) {
-      dotsBtn = nonFoldButtons[nonFoldButtons.length - 1];
+    if (foldButtons.length > 0) {
+      dotsBtn = foldButtons[foldButtons.length - 1];
     }
   }
 
-  // 4순위: targetCandidates 배열의 마지막 버튼
-  if (!dotsBtn && targetCandidates.length > 0) {
-    dotsBtn = targetCandidates[targetCandidates.length - 1];
+  // dotsBtn 도 없고 titleEl 도 없는 경우(비정상 레이아웃) 버튼 삽입 중단
+  if (!dotsBtn && !titleEl) {
+    document.querySelectorAll(`#${COLLECTOR_BTN_ID}`).forEach(el => el.remove());
+    return;
   }
 
   // 삽입 위치 결정:
@@ -457,15 +505,19 @@ export const mountHeaderButton = (): void => {
     targetContainer.style.minWidth = 'fit-content';
   }
 
-  const existing = document.getElementById(COLLECTOR_BTN_ID);
-  if (existing && targetContainer.contains(existing)) {
-    if (targetSibling && existing.nextElementSibling === targetSibling) {
-      updateHeaderButtonState();
-      return;
+  // 중복 생성 방지: 전체 DOM에서 모든 기존 버튼을 검사하여 유효 위치의 1개만 유지하고 나머지 전수 제거
+  const allExisting = Array.from(document.querySelectorAll<HTMLElement>(`#${COLLECTOR_BTN_ID}`));
+  const validExisting = allExisting.find(
+    el => targetContainer.contains(el) && (!targetSibling || el.nextElementSibling === targetSibling),
+  );
+  for (const el of allExisting) {
+    if (el !== validExisting) {
+      el.remove();
     }
-    existing.remove();
-  } else if (existing) {
-    existing.remove();
+  }
+  if (validExisting) {
+    updateHeaderButtonState();
+    return;
   }
 
   const wrapper = document.createElement('div');

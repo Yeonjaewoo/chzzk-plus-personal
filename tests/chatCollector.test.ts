@@ -514,4 +514,56 @@ describe('Chat Collector Filtering & DOM', () => {
     expect(toolbar.style.display).toBe('flex');
     expect(toolbar.style.overflow).toBe('visible');
   });
+
+  it('strictly ignores prediction/betting modal ("승부예측") and prevents infinite button proliferation', () => {
+    const chatAside = document.createElement('aside');
+    chatAside.id = 'aside-chatting';
+
+    // 승부예측 레이어 팝업 모사 (채팅이 가려지고 승부예측 화면이 열린 상태)
+    const predictionLayer = document.createElement('div');
+    predictionLayer.className = 'live_chatting_popup_prediction__layer';
+
+    const predHeader = document.createElement('div');
+    predHeader.className = 'prediction_header__123';
+    const predTitle = document.createElement('h2');
+    predTitle.textContent = '승부예측';
+    const closeBtn = document.createElement('button');
+    closeBtn.setAttribute('aria-label', '닫기');
+    closeBtn.textContent = '✕';
+    predHeader.appendChild(predTitle);
+    predHeader.appendChild(closeBtn);
+    predictionLayer.appendChild(predHeader);
+
+    const predBody = document.createElement('div');
+    predBody.className = 'prediction_body';
+    predBody.textContent = '승부예측 투표 컨텐츠';
+    predictionLayer.appendChild(predBody);
+
+    chatAside.appendChild(predictionLayer);
+    document.body.appendChild(chatAside);
+
+    // 승부예측 화면일 때는 findChatHeader() 가 null 을 반환해야 함
+    expect(findChatHeader()).toBeNull();
+
+    // 100회 연속 호출(타이머 및 reconcile 폭주 시뮬레이션) 시에도 버튼이 전혀 증식하지 않아야 함
+    for (let i = 0; i < 100; i++) {
+      mountHeaderButton();
+    }
+
+    const buttons = document.querySelectorAll('#czp-collector-header-btn-wrap');
+    expect(buttons.length).toBe(0);
+    expect(predictionLayer.querySelector('#czp-collector-header-btn-wrap')).toBeNull();
+
+    // 이전 버그로 인해 잘못 삽입된 고아 버튼이 존재했더라도 mountHeaderButton() 실행 시 전수 소거되어야 함
+    const orphan1 = document.createElement('div');
+    orphan1.id = 'czp-collector-header-btn-wrap';
+    predictionLayer.appendChild(orphan1);
+    const orphan2 = document.createElement('div');
+    orphan2.id = 'czp-collector-header-btn-wrap';
+    predictionLayer.appendChild(orphan2);
+
+    expect(document.querySelectorAll('#czp-collector-header-btn-wrap').length).toBe(2);
+    mountHeaderButton();
+    expect(document.querySelectorAll('#czp-collector-header-btn-wrap').length).toBe(0);
+  });
 });
