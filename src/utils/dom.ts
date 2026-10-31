@@ -72,6 +72,7 @@ export function waitingElement(selector: string, timeout: number = 5000): Promis
 export const isTypingTarget = (target: EventTarget | null): boolean => {
   if (!(target instanceof HTMLElement)) return false;
   if (target.isContentEditable) return true;
+  if (target.getAttribute('role') === 'textbox') return true;
   const tag = target.tagName;
   return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT';
 };

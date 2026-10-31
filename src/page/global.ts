@@ -2,6 +2,7 @@ import { previewSetting } from '../feature/preview';
 import { refreshFollowingList } from '../feature/followingList';
 import { refreshWheelVolume } from '../feature/wheelVolume';
 import { refreshLayoutCleanup } from '../feature/layoutCleanup';
+import { refreshScrollRestore } from '../feature/scrollRestore';
 import { chatSetting } from '../feature/chat';
 import { favoriteSetting } from '../feature/favorite';
 import MessageStorageModal from '../components/modal/messageStorageModal/MessageStorageModal';
@@ -52,6 +53,7 @@ export const editGlobalPage = () => {
   refreshFollowingList();
   refreshWheelVolume();
   refreshLayoutCleanup();
+  refreshScrollRestore();
   chatSetting();
 
   // 즐겨찾기 정렬은 refreshFollowingList 가 "더보기" 클릭으로 목록을 펼친 뒤 동작하도록 뒤에 호출.

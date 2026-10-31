@@ -699,7 +699,7 @@ function App({ showSidePanelButton = false }: AppProps) {
               <div className="menu">
                 <p className="menu-title">GRID 우회</p>
                 <p className="menu-desc">P2P 그리드 대신 직접 CDN으로 재생합니다</p>
-                <p className="menu-desc">Windows 1080p GRID 팝업 우회 · Mac에서는 필요 없으면 끄세요</p>
+                <p className="menu-desc">Mac / Windows 모두 1080p 고화질 시청 시 필수입니다</p>
               </div>
             </Checkbox>
 
@@ -707,7 +707,7 @@ function App({ showSidePanelButton = false }: AppProps) {
               <div className="menu">
                 <p className="menu-title">시작 화질 고정 *</p>
                 <p className="menu-desc">새로 접속할 때 지정한 화질로 시작합니다</p>
-                <p className="menu-desc">Windows에서 1080p는 GRID 팝업을 유발할 수 있습니다</p>
+                <p className="menu-desc">1080p 고정 시 Mac/Windows 모두 GRID 우회가 켜져 있어야 합니다</p>
               </div>
             </Checkbox>
 

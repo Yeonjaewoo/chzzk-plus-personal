@@ -24,6 +24,7 @@ import { initWheelVolume } from './feature/wheelVolume';
 import { initLayoutCleanup } from './feature/layoutCleanup';
 import { initChatCollector } from './feature/chatCollector';
 import { initBlindRestore } from './feature/blindRestore';
+import { initScrollRestore, refreshScrollRestore } from './feature/scrollRestore';
 
 /**
  * MAIN world(페이지 컨텍스트)에서 동작하는 inject.js 를 주입한다.
@@ -149,6 +150,8 @@ const installRouteChangeObserver = () => {
     lastUrl = location.href;
     // 새 페이지 플레이어가 초기화되기 전에 시작 화질 저장값을 갱신한다.
     syncQualityFix();
+    // 비라이브 페이지 진입 시 스크롤 잠금 즉시 해제
+    refreshScrollRestore();
     // 새 페이지 DOM 은 시간차로 그려지지만, self-healing 옵저버가 등장하는 대로 잡아준다.
     scheduleReconcile();
   };
@@ -234,6 +237,7 @@ function installChildStyleObserver($layout: HTMLElement) {
   initLayoutCleanup();
   initChatCollector();
   initBlindRestore();
+  initScrollRestore();
   installRouteChangeObserver();
   installDocumentLayoutObserver();
   notifyContentReady();

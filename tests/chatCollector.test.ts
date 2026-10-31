@@ -13,6 +13,7 @@ import {
   updateBadgeCount,
   findChatHeader,
   mountHeaderButton,
+  mountCollectorPanel,
 } from '../src/feature/chatCollector';
 
 describe('Chat Collector Store', () => {
@@ -207,5 +208,36 @@ describe('Chat Collector Filtering & DOM', () => {
 
     updateBadgeCount(5);
     expect(panel.querySelector('.czp-collector-count')?.textContent).toBe('5개');
+  });
+
+  it('never mounts panel into player layout and removes orphan panel inside player', () => {
+    // 1. 플레이어 레이아웃 내부에 실수로 들어간 패널이 있으면 제거
+    const playerLayout = document.createElement('div');
+    playerLayout.id = 'live_player_layout';
+    const orphanPanel = createCollectorPanel();
+    playerLayout.appendChild(orphanPanel);
+    document.body.appendChild(playerLayout);
+
+    mountCollectorPanel();
+    expect(document.getElementById('czp-collector-panel')).toBeNull();
+
+    // 2. #aside-chatting 은 있지만 내부 role="log" 가 아직 없으면 마운트 유보 (플레이어 오마운트 방지)
+    const chatAside = document.createElement('aside');
+    chatAside.id = 'aside-chatting';
+    document.body.appendChild(chatAside);
+
+    mountCollectorPanel();
+    expect(getCollectorPanel()).toBeNull();
+
+    // 3. role="log" 가 생성되면 그 앞에 정상 마운트
+    const chatLog = document.createElement('div');
+    chatLog.setAttribute('role', 'log');
+    chatAside.appendChild(chatLog);
+
+    mountCollectorPanel();
+    const panel = getCollectorPanel();
+    expect(panel).not.toBeNull();
+    expect(panel?.parentElement).toBe(chatAside);
+    expect(panel?.nextElementSibling).toBe(chatLog);
   });
 });

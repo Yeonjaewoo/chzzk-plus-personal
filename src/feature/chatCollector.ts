@@ -180,11 +180,20 @@ export const mountCollectorPanel = (): void => {
     return;
   }
 
+  // 플레이어 레이아웃 내부에 잘못 들어간 고아 패널이 있으면 즉시 제거 (PiP 창 오염 방지)
+  const existingPanel = getCollectorPanel();
+  if (existingPanel && existingPanel.closest('#live_player_layout, #player_layout')) {
+    existingPanel.remove();
+  }
+
   const container = document.querySelector<HTMLElement>(CHAT_CONTAINER);
   if (!container) return;
 
   const anchor = getChatLog(container) ?? getChatMessageList(container);
-  if (!anchor || !anchor.parentElement) return;
+  // anchor 는 반드시 container(#aside-chatting) 내부에 온전히 위치해야 함
+  if (!anchor || anchor === container || !container.contains(anchor) || !anchor.parentElement) {
+    return;
+  }
 
   let panel = getCollectorPanel();
   if (!panel) {
