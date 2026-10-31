@@ -118,6 +118,7 @@
   position: relative !important;
   margin: 0 2px !important;
   vertical-align: middle !important;
+  z-index: 10 !important;
 }
 
 .czp-collector-header-btn {

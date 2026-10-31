@@ -358,4 +358,68 @@ describe('Chat Collector Filtering & DOM', () => {
     expect(items[1].getAttribute('data-czp-collected-id')).toBe('msg_a_2');
     expect(panel.querySelector('.czp-collector-count')?.textContent).toBe('2개');
   });
+
+  it('places collector button to the right of "채팅" title and to the left of the 3-dots button, ignoring pinned/mission headers', () => {
+    const chatAside = document.createElement('aside');
+    chatAside.id = 'aside-chatting';
+
+    // 1. 네이티브 헤더 (접기 버튼, "채팅" 타이틀, 세로 3점 버튼)
+    const nativeHeader = document.createElement('div');
+    nativeHeader.className = 'live_chatting_header_container__123';
+
+    const foldBtnWrapper = document.createElement('div');
+    const foldBtn = document.createElement('button');
+    foldBtn.setAttribute('aria-label', '채팅 접기');
+    foldBtnWrapper.appendChild(foldBtn);
+
+    const titleEl = document.createElement('h2');
+    titleEl.className = 'live_chatting_header_title__456';
+    titleEl.textContent = '채팅';
+
+    const toolsContainer = document.createElement('div');
+    toolsContainer.className = 'live_chatting_header_tools__789';
+
+    const dotsBtnWrapper = document.createElement('div');
+    dotsBtnWrapper.className = 'live_chatting_header_wrapper__dots';
+    const dotsBtn = document.createElement('button');
+    dotsBtn.setAttribute('aria-label', '채팅 설정');
+    dotsBtn.innerHTML = '<svg><circle cx="5" cy="2" r="1"/><circle cx="5" cy="6" r="1"/><circle cx="5" cy="10" r="1"/></svg>';
+    dotsBtnWrapper.appendChild(dotsBtn);
+    toolsContainer.appendChild(dotsBtnWrapper);
+
+    nativeHeader.appendChild(foldBtnWrapper);
+    nativeHeader.appendChild(titleEl);
+    nativeHeader.appendChild(toolsContainer);
+    chatAside.appendChild(nativeHeader);
+
+    // 2. 고정 핀 / 미션 헤더 (헤더 아래에 위치, 버튼 포함)
+    const fixedMissionHeader = document.createElement('div');
+    fixedMissionHeader.className = 'live_chatting_fixed_mission_header__EvP2K';
+    const missionBtn = document.createElement('button');
+    missionBtn.textContent = '10마디 도전';
+    fixedMissionHeader.appendChild(missionBtn);
+    chatAside.appendChild(fixedMissionHeader);
+
+    document.body.appendChild(chatAside);
+
+    // findChatHeader() 는 고정 미션 헤더가 아닌 네이티브 헤더를 찾아야 함
+    expect(findChatHeader()).toBe(nativeHeader);
+
+    // 버튼 마운트 실행
+    mountHeaderButton();
+
+    const btnWrap = document.getElementById('czp-collector-header-btn-wrap');
+    expect(btnWrap).not.toBeNull();
+
+    // 고정 미션 헤더 안에는 절대 마운트되지 않아야 함
+    expect(fixedMissionHeader.contains(btnWrap)).toBe(false);
+
+    // 네이티브 헤더 툴바 내부에서 세로 3점 버튼(dotsBtnWrapper) 바로 앞에 위치해야 함
+    expect(btnWrap?.parentElement).toBe(toolsContainer);
+    expect(btnWrap?.nextElementSibling).toBe(dotsBtnWrapper);
+
+    // DOM 순서상 "채팅" 타이틀 뒤에 위치해야 함
+    const pos = titleEl.compareDocumentPosition(btnWrap!);
+    expect((pos & Node.DOCUMENT_POSITION_FOLLOWING) !== 0).toBe(true);
+  });
 });
