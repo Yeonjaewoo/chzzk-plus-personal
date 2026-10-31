@@ -68,10 +68,12 @@
   - 올인원 1.5.1의 상단 분할 패널(Split View) UI 계승: 상단에 모아보기 창, 하단에 실시간 전체 채팅 동시 노출.
   - 마우스 드래그 실시간 높이 조절 바(100px~600px) 및 `chrome.storage.local` 저장.
   - 치지직 채팅 헤더에 원클릭 토글 아이콘 주입 및 단축키 `Ctrl+Shift+K` (Mac `Cmd+Shift+K`) 지원.
+    - 헤더 아이콘 마운트 보정: `live_chatting_header_container` 및 헤더 버튼 래퍼 동등 형제 레벨 삽입, 28x28px 인라인 크기 강제, React 리렌더링 대비 1초 주기 재부착 가드.
   - `sessionStorage` 기반 채널별 격리 저장(`czp_collected_chats_<channelId>`):
     - 방송인 1 $\rightarrow$ 방송인 2 $\rightarrow$ 방송인 1로 복귀 시 이전 수집 내역 100% 복원.
     - 채널당 최대 200개 FIFO 큐 관리, 탭/브라우저 종료 시 자동 정리되어 브라우저 저장소 누수 방지.
   - 필터 대상: 스트리머(기본 ON), 매니저(기본 ON), 치즈/후원(기본 ON), 지정 시청자 닉네임 태그 목록.
+    - 매니저 채팅 수집 보정: Chzzk `userRoleCode`(`channel_manager`, `chat_channel_manager` 등) 및 뱃지 키워드(`manager`, `매니저`, `관리자`) 포괄 감지, DOM 뱃지 이미지(`img[alt*="관리자"]`, `[title*="매니저"]` 등) 폴백 및 속성 변경(`attributes`) 옵저버 추가.
   - `public/inject.js`(MAIN world)에서 React Fiber 메시지 메타데이터(`role`, `donation`, `originalContent`, `msgId`)를 DOM 속성(`data-czp-*`)으로 선행 각인하여 content script 연동 신뢰성 극대화.
 
 - **블라인드 채팅 원문 복구 (`src/feature/blindRestore.ts`)**:

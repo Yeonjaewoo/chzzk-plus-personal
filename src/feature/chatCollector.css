@@ -109,31 +109,46 @@
 }
 
 .czp-collector-header-wrapper {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  width: 28px !important;
+  height: 28px !important;
+  flex-shrink: 0 !important;
+  position: relative !important;
+  margin: 0 2px !important;
+  vertical-align: middle !important;
 }
 
 .czp-collector-header-btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 32px;
-  height: 32px;
-  border: none;
-  background: transparent;
-  border-radius: 6px;
-  cursor: pointer;
-  color: rgba(255, 255, 255, 0.7);
-  transition: color 0.15s, background-color 0.15s;
-  padding: 0;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  width: 100% !important;
+  height: 100% !important;
+  border: none !important;
+  background: transparent !important;
+  border-radius: 6px !important;
+  cursor: pointer !important;
+  color: rgba(255, 255, 255, 0.75) !important;
+  transition: color 0.15s, background-color 0.15s, filter 0.15s !important;
+  padding: 0 !important;
 }
 
 .czp-collector-header-btn:hover {
-  color: #fff;
-  background-color: rgba(255, 255, 255, 0.08);
+  color: #fff !important;
+  background-color: rgba(255, 255, 255, 0.1) !important;
 }
 
 .czp-collector-header-btn.is-active {
-  color: #00ffa3;
+  color: #00ffa3 !important;
+  filter: drop-shadow(0 0 3px rgba(0, 255, 163, 0.5)) !important;
 }
+
+.czp-collector-header-btn svg {
+  width: 18px !important;
+  height: 18px !important;
+  display: block !important;
+  pointer-events: none !important;
+}
+

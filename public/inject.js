@@ -89,7 +89,36 @@
         profile = null;
       }
     }
-    return (profile && profile.userRoleCode) || chatMessage.userRoleCode || 'common_user';
+    var code =
+      (profile && (profile.userRoleCode || profile.roleCode || profile.role)) ||
+      chatMessage.userRoleCode ||
+      chatMessage.roleCode ||
+      '';
+
+    var lower = String(code).toLowerCase();
+    if (lower.indexOf('streamer') !== -1) return 'streamer';
+    if (lower.indexOf('manager') !== -1) return 'manager';
+
+    var badges =
+      chatMessage.displayBadgeList ||
+      chatMessage.badgeList ||
+      chatMessage.userBadges ||
+      (profile && (profile.displayBadgeList || profile.badgeList || profile.activityBadges));
+    if (Array.isArray(badges)) {
+      for (var i = 0; i < badges.length; i++) {
+        var b = badges[i];
+        var bStr = JSON.stringify(b).toLowerCase();
+        if (bStr.indexOf('streamer') !== -1 || bStr.indexOf('스트리머') !== -1) return 'streamer';
+        if (
+          bStr.indexOf('manager') !== -1 ||
+          bStr.indexOf('매니저') !== -1 ||
+          bStr.indexOf('관리자') !== -1
+        )
+          return 'manager';
+      }
+    }
+
+    return lower || 'common_user';
   }
 
   function isDonation(chatMessage) {

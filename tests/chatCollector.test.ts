@@ -11,6 +11,8 @@ import {
   createCollectorPanel,
   getCollectorPanel,
   updateBadgeCount,
+  findChatHeader,
+  mountHeaderButton,
 } from '../src/feature/chatCollector';
 
 describe('Chat Collector Store', () => {
@@ -126,6 +128,63 @@ describe('Chat Collector Filtering & DOM', () => {
     expect(matchesCollectorFilter(streamerItem)).toBe(true);
     expect(matchesCollectorFilter(managerItem)).toBe(true);
     expect(matchesCollectorFilter(commonItem)).toBe(false);
+  });
+
+  it('identifies channel_manager and DOM badge fallbacks for manager and streamer', () => {
+    // 1. Chzzk role code 'channel_manager'
+    const chManagerItem = document.createElement('div');
+    chManagerItem.setAttribute('data-czp-role', 'channel_manager');
+    chManagerItem.setAttribute('data-czp-nick', '채널매니저');
+    expect(matchesCollectorFilter(chManagerItem)).toBe(true);
+
+    // 2. DOM fallback: manager image badge (alt="채널 관리자")
+    const badgeImgItem = document.createElement('div');
+    badgeImgItem.innerHTML = '<span class="badge"><img src="/manager_icon.png" alt="채널 관리자" /></span>';
+    expect(matchesCollectorFilter(badgeImgItem)).toBe(true);
+
+    // 3. DOM fallback: manager title attribute
+    const titleBadgeItem = document.createElement('div');
+    titleBadgeItem.innerHTML = '<span class="badge" title="매니저">M</span>';
+    expect(matchesCollectorFilter(titleBadgeItem)).toBe(true);
+
+    // 4. DOM fallback: streamer badge
+    const streamerBadgeItem = document.createElement('div');
+    streamerBadgeItem.innerHTML = '<span class="badge"><img alt="스트리머" /></span>';
+    expect(matchesCollectorFilter(streamerBadgeItem)).toBe(true);
+  });
+
+  it('mounts header collector button properly as sibling in header tools container', () => {
+    // 치지직 실제 헤더 DOM 구조 모사
+    const chatContainer = document.createElement('aside');
+    chatContainer.id = 'aside-chatting';
+
+    const header = document.createElement('div');
+    header.className = 'live_chatting_header_container__abc';
+
+    const toolsContainer = document.createElement('div');
+    toolsContainer.className = 'live_chatting_header_tools__xyz';
+
+    const btnWrapper = document.createElement('div');
+    btnWrapper.className = 'live_chatting_header_wrapper__123';
+
+    const nativeBtn = document.createElement('button');
+    nativeBtn.className = 'live_chatting_header_button__456';
+    nativeBtn.setAttribute('aria-label', '채팅 접기');
+    btnWrapper.appendChild(nativeBtn);
+    toolsContainer.appendChild(btnWrapper);
+    header.appendChild(toolsContainer);
+    chatContainer.appendChild(header);
+    document.body.appendChild(chatContainer);
+
+    expect(findChatHeader()).toBe(header);
+
+    mountHeaderButton();
+
+    const wrapper = document.getElementById('czp-collector-header-btn-wrap');
+    expect(wrapper).not.toBeNull();
+    expect(wrapper?.parentElement).toBe(toolsContainer);
+    expect(wrapper?.nextElementSibling).toBe(btnWrapper);
+    expect(wrapper?.querySelector('button.czp-collector-header-btn')).not.toBeNull();
   });
 
   it('identifies donation / cheese messages', () => {

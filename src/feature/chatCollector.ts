@@ -33,6 +33,7 @@ let currentChannelId = '';
 let chatObserver: MutationObserver | null = null;
 let currentObservedContainer: Element | null = null;
 let shortcutRegistered = false;
+let collectorKeepAliveTimer: number | null = null;
 
 const FUNNEL_SVG = `
 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
@@ -211,30 +212,51 @@ export const unmountCollectorPanel = (): void => {
   }
 };
 
+export const findChatHeader = (): HTMLElement | null => {
+  const container =
+    document.querySelector<HTMLElement>(CHAT_CONTAINER) ||
+    document.querySelector<HTMLElement>('[class*="live_chatting_container"], [class*="chatting_container"]');
+  if (!container) return null;
+
+  const selectors = [
+    ':is([class*="live_chatting_header_container"], [class*="_header_container_"])',
+    '[class*="live_chatting_header"]',
+    '[class*="_header_"]',
+    'header',
+  ];
+  for (const sel of selectors) {
+    const el = container.querySelector<HTMLElement>(sel);
+    if (el) return el;
+  }
+
+  const btn = container.querySelector<HTMLButtonElement>(
+    'button[class*="live_chatting_header_button"], button[aria-label*="접기"], button[aria-label*="설정"], button[title*="접기"], button[title*="설정"]',
+  );
+  if (btn?.parentElement?.parentElement) {
+    return btn.parentElement.parentElement;
+  }
+
+  return null;
+};
+
 export const mountHeaderButton = (): void => {
   if (!isEnabled || !isIconEnabled) {
     document.getElementById(COLLECTOR_BTN_ID)?.remove();
     return;
   }
 
-  const header = document.querySelector<HTMLElement>(
-    `${CHAT_CONTAINER} header, ${CHAT_CONTAINER} [class*="live_chatting_header"]`,
-  );
-  if (!header) return;
-
-  if (document.getElementById(COLLECTOR_BTN_ID)) {
+  const existing = document.getElementById(COLLECTOR_BTN_ID);
+  if (existing && document.body.contains(existing)) {
     updateHeaderButtonState();
     return;
   }
+  existing?.remove();
 
-  const existingButton = Array.from(header.querySelectorAll<HTMLButtonElement>('button')).find(
-    btn => !btn.closest(`#${COLLECTOR_BTN_ID}`),
-  );
-  if (!existingButton || !existingButton.parentElement) return;
+  const header = findChatHeader();
+  if (!header) return;
 
   const wrapper = document.createElement('div');
   wrapper.id = COLLECTOR_BTN_ID;
-  wrapper.className = 'czp-collector-header-wrapper';
 
   const btn = document.createElement('button');
   btn.type = 'button';
@@ -249,7 +271,25 @@ export const mountHeaderButton = (): void => {
   });
 
   wrapper.appendChild(btn);
-  existingButton.parentElement.insertBefore(wrapper, existingButton);
+
+  const existingBtn = Array.from(header.querySelectorAll<HTMLButtonElement>('button')).find(
+    b => !b.closest(`#${COLLECTOR_BTN_ID}`),
+  );
+
+  if (existingBtn && existingBtn.parentElement) {
+    const btnWrapper = existingBtn.parentElement;
+    wrapper.className = `czp-collector-header-wrapper ${btnWrapper.className || ''}`.trim();
+
+    if (btnWrapper === header) {
+      header.insertBefore(wrapper, existingBtn);
+    } else {
+      const toolsContainer = btnWrapper.parentElement || header;
+      toolsContainer.insertBefore(wrapper, btnWrapper);
+    }
+  } else {
+    wrapper.className = 'czp-collector-header-wrapper';
+    header.appendChild(wrapper);
+  }
 };
 
 export const updateHeaderButtonState = (): void => {
@@ -278,14 +318,40 @@ export const matchesCollectorFilter = (item: HTMLElement): boolean => {
   const nickname = (item.getAttribute(DATA_CHAT_NICK) || getChatNickname(item) || '').trim().toLowerCase();
 
   // 1. 역할 필터 검사
-  if (targetRoles.has('streamer') && (roleAttr === 'streamer' || item.querySelector('[class*="streamer"]'))) {
-    return true;
+  if (targetRoles.has('streamer')) {
+    if (
+      roleAttr.includes('streamer') ||
+      Boolean(
+        item.querySelector(
+          '[class*="streamer"], img[src*="streamer"], img[alt*="스트리머"], [title*="스트리머"], [aria-label*="스트리머"]',
+        ),
+      )
+    ) {
+      return true;
+    }
   }
-  if (targetRoles.has('manager') && (roleAttr === 'manager' || item.querySelector('[class*="manager"]'))) {
-    return true;
+
+  if (targetRoles.has('manager')) {
+    if (
+      roleAttr.includes('manager') ||
+      Boolean(
+        item.querySelector(
+          '[class*="manager"], img[src*="manager"], img[alt*="매니저"], img[alt*="관리자"], [title*="매니저"], [title*="관리자"], [aria-label*="매니저"], [aria-label*="관리자"], [data-tooltip*="매니저"], [data-tooltip*="관리자"]',
+        ),
+      )
+    ) {
+      return true;
+    }
   }
-  if (targetRoles.has('donation') && (isDonationAttr || item.matches('[class*="donation"], [class*="_cheese_"]'))) {
-    return true;
+
+  if (targetRoles.has('donation')) {
+    if (
+      isDonationAttr ||
+      item.matches('[class*="donation"], [class*="_cheese_"]') ||
+      Boolean(item.querySelector('[class*="donation"], [class*="_cheese_"]'))
+    ) {
+      return true;
+    }
   }
 
   // 2. 지정 유저 닉네임 검사
@@ -305,17 +371,19 @@ export const processChatItemForCollector = (item: HTMLElement): void => {
   const list = panel.querySelector<HTMLElement>('.czp-collector-list');
   if (!list) return;
 
-  const msgId =
+  const rawMsgId =
     item.getAttribute('data-czp-msg-id') ||
     `${Date.now()}_${item.getAttribute(DATA_CHAT_NICK) || ''}_${item.textContent?.slice(0, 10) || ''}`;
+  const safeMsgId =
+    typeof CSS !== 'undefined' && CSS.escape ? CSS.escape(rawMsgId) : rawMsgId.replace(/["\\]/g, '\\$&');
 
-  if (list.querySelector(`[data-czp-collected-id="${CSS.escape(msgId)}"]`)) {
+  if (list.querySelector(`[data-czp-collected-id="${safeMsgId}"]`)) {
     return;
   }
 
   const clone = item.cloneNode(true) as HTMLElement;
   clone.classList.add('czp-collected-item');
-  clone.setAttribute('data-czp-collected-id', msgId);
+  clone.setAttribute('data-czp-collected-id', rawMsgId);
   clone.style.position = 'static';
   clone.style.transform = 'none';
   clone.style.width = '100%';
@@ -342,7 +410,7 @@ export const processChatItemForCollector = (item: HTMLElement): void => {
 
   // 세션 스토리지에 저장
   const record: CollectedChatRecord = {
-    id: msgId,
+    id: rawMsgId,
     channelId: currentChannelId,
     time: Date.now(),
     nickname: item.getAttribute(DATA_CHAT_NICK) || getChatNickname(item) || '',
@@ -355,19 +423,29 @@ export const processChatItemForCollector = (item: HTMLElement): void => {
 
 const handleChatMutations = (mutations: MutationRecord[]): void => {
   for (const mutation of mutations) {
-    mutation.addedNodes.forEach(node => {
-      if (!(node instanceof HTMLElement)) return;
-      if (node.closest(`#${COLLECTOR_PANEL_ID}, .czp-collector-panel`)) return;
+    if (mutation.type === 'childList') {
+      mutation.addedNodes.forEach(node => {
+        if (!(node instanceof HTMLElement)) return;
+        if (node.closest(`#${COLLECTOR_PANEL_ID}, .czp-collector-panel`)) return;
 
-      if (node.hasAttribute(DATA_CHAT_ITEM) || node.matches('[class*="_item_"], [class*="live_chatting_list_item__"]')) {
-        processChatItemForCollector(node);
-      } else {
-        const items = node.querySelectorAll<HTMLElement>(
-          `[${DATA_CHAT_ITEM}], [class*="_item_"], [class*="live_chatting_list_item__"]`,
-        );
-        items.forEach(processChatItemForCollector);
+        if (node.hasAttribute(DATA_CHAT_ITEM) || node.matches('[class*="_item_"], [class*="live_chatting_list_item__"]')) {
+          processChatItemForCollector(node);
+        } else {
+          const items = node.querySelectorAll<HTMLElement>(
+            `[${DATA_CHAT_ITEM}], [class*="_item_"], [class*="live_chatting_list_item__"]`,
+          );
+          items.forEach(processChatItemForCollector);
+        }
+      });
+    } else if (mutation.type === 'attributes') {
+      const target = mutation.target instanceof HTMLElement ? mutation.target : mutation.target.parentElement;
+      const item = target?.closest<HTMLElement>(
+        `[${DATA_CHAT_ITEM}], [class*="_item_"], [class*="live_chatting_list_item__"]`,
+      );
+      if (item && !item.closest(`#${COLLECTOR_PANEL_ID}, .czp-collector-panel`)) {
+        processChatItemForCollector(item);
       }
-    });
+    }
   }
 };
 
@@ -383,6 +461,8 @@ export const startCollectorObserver = (): void => {
   chatObserver.observe(container, {
     childList: true,
     subtree: true,
+    attributes: true,
+    attributeFilter: ['data-czp-role', 'data-czp-donation', 'data-czp-chat-item'],
   });
 };
 
@@ -435,6 +515,23 @@ export const initChatCollector = (): void => {
       } else {
         unmountCollectorPanel();
         document.getElementById(COLLECTOR_BTN_ID)?.remove();
+      }
+
+      if (collectorKeepAliveTimer === null && typeof window !== 'undefined') {
+        collectorKeepAliveTimer = window.setInterval(() => {
+          if (isEnabled && isIconEnabled) {
+            const btn = document.getElementById(COLLECTOR_BTN_ID);
+            if (!btn || !document.body.contains(btn)) {
+              mountHeaderButton();
+            }
+          }
+          if (isEnabled && isActive) {
+            const panel = getCollectorPanel();
+            if (!panel || !document.body.contains(panel)) {
+              mountCollectorPanel();
+            }
+          }
+        }, 1000);
       }
     },
   );
