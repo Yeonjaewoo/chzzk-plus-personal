@@ -137,6 +137,17 @@ export const editLivePage = async () => {
       }
     });
 
+    // 생방송 영상이 없더라도(오프라인/방종 후 채팅방) 채팅창이 열려 있다면 모아보기 및 블라인드 복구 동작 보장
+    if (getChatContainer()) {
+      chatTimestampSetting();
+      chatEmojiSearchSetting();
+      mountCollectorPanel();
+      mountHeaderButton();
+      startCollectorObserver();
+      startBlindObserver();
+      renderSavedMessages();
+    }
+
     return;
   }
   // 영상 Layout이 발견이 되었다면 content를 수정할 준비가 되었음.

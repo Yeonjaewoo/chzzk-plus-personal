@@ -787,6 +787,9 @@ export const initChatCollector = (): void => {
               mountCollectorPanel();
             }
           }
+          if (isEnabled) {
+            startCollectorObserver();
+          }
         }, 1000);
       }
     },

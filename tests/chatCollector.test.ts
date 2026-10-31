@@ -568,4 +568,45 @@ describe('Chat Collector Filtering & DOM', () => {
     mountHeaderButton();
     expect(document.querySelectorAll('#czp-collector-header-btn-wrap').length).toBe(0);
   });
+
+  it('collects streamer chats even when stream is offline (no video player element)', () => {
+    // 비디오 플레이어(#live_player_layout)가 없는 방종/오프라인 상태 모사
+    expect(document.getElementById('live_player_layout')).toBeNull();
+
+    const offlineAside = document.createElement('aside');
+    offlineAside.id = 'aside-chatting';
+
+    const header = document.createElement('div');
+    header.className = 'live_chatting_header';
+    const title = document.createElement('h2');
+    title.textContent = '채팅';
+    header.appendChild(title);
+    offlineAside.appendChild(header);
+
+    const log = document.createElement('div');
+    log.setAttribute('role', 'log');
+    offlineAside.appendChild(log);
+    document.body.appendChild(offlineAside);
+
+    // 오프라인 채팅방에서도 패널 마운트 및 수집 감시자 정상 작동
+    mountCollectorPanel();
+    expect(getCollectorPanel()).not.toBeNull();
+
+    // 스트리머가 오프라인 채팅창에 남긴 메시지 수집 확인
+    const offlineMsg = document.createElement('div');
+    offlineMsg.setAttribute('data-czp-chat-item', 'true');
+    offlineMsg.setAttribute('data-czp-msg-id', 'offline_streamer_1');
+    offlineMsg.setAttribute('data-czp-role', 'streamer');
+    offlineMsg.setAttribute('data-czp-nick', '침착맨');
+    offlineMsg.innerHTML = '<span class="text">오늘 방송은 8시에 켭니다</span>';
+
+    expect(matchesCollectorFilter(offlineMsg)).toBe(true);
+
+    processChatItemForCollector(offlineMsg);
+
+    const panel = getCollectorPanel();
+    const collectedItem = panel?.querySelector('[data-czp-collected-id="offline_streamer_1"]');
+    expect(collectedItem).not.toBeNull();
+    expect(collectedItem?.textContent).toContain('오늘 방송은 8시에 켭니다');
+  });
 });
