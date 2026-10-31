@@ -11,6 +11,7 @@ import FavoriteGroupManager from './components/favoriteGroupManager/FavoriteGrou
 import SettingsNav, { SettingsNavItem } from './components/nav/settingsNav/SettingsNav';
 import ReloadBanner from './components/ReloadBanner/ReloadBanner';
 import LayoutCleanupSettings from './components/layoutCleanup/LayoutCleanupSettings';
+import ChatCollectorSettings from './components/chatCollector/ChatCollectorSettings';
 
 import {
   AD_SKIP_ENABLE,
@@ -19,6 +20,8 @@ import {
   AUDIO_GAIN,
   AUTO_WIDE_MODE,
   BLIND_REMOVER,
+  BLIND_RESTORE_ENABLE,
+  BLIND_RESTORE_MODE,
   BLOCKED_STREAMER,
   BUFFER_DISPLAY_ENABLE,
   CAPTURE_ENABLE,
@@ -552,6 +555,8 @@ function App({ showSidePanelButton = false }: AppProps) {
         <div className="setting-group" id="section-chat">
           <h2 className="setting-label">채팅</h2>
           <div className="menus">
+            <ChatCollectorSettings />
+
             <Checkbox id={CHAT_STORAGE_ENABLE}>
               <div className="menu">
                 <p className="menu-title">채팅 저장소 *</p>
@@ -612,6 +617,26 @@ function App({ showSidePanelButton = false }: AppProps) {
                 <p className="menu-title">블라인드 챗 완전 제거 *</p>
               </div>
             </Checkbox>
+
+            <Checkbox id={BLIND_RESTORE_ENABLE}>
+              <div className="menu">
+                <p className="menu-title">블라인드 챗 원문 복구</p>
+                <p className="menu-desc">클린봇 및 매니저에 의해 가려진 채팅의 원문 복구</p>
+              </div>
+            </Checkbox>
+
+            <Select
+              id={BLIND_RESTORE_MODE}
+              options={[
+                { name: '마우스 호버 시 표시 (권장)', value: 'hover' },
+                { name: '항상 원문으로 표시', value: 'always' },
+              ]}
+              className="depth-2"
+            >
+              <div className="menu">
+                <p className="menu-title">복구 표시 방식</p>
+              </div>
+            </Select>
 
             <Checkbox id={SUBSCRIBE_REMOVER}>
               <div className="menu">

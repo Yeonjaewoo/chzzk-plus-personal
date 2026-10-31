@@ -79,6 +79,65 @@
     );
   }
 
+  function extractRole(chatMessage) {
+    if (!chatMessage) return 'common_user';
+    var profile = chatMessage.profile;
+    if (typeof profile === 'string') {
+      try {
+        profile = JSON.parse(profile);
+      } catch (e) {
+        profile = null;
+      }
+    }
+    return (profile && profile.userRoleCode) || chatMessage.userRoleCode || 'common_user';
+  }
+
+  function isDonation(chatMessage) {
+    if (!chatMessage) return false;
+    var extras = chatMessage.extras;
+    if (typeof extras === 'string') {
+      try {
+        extras = JSON.parse(extras);
+      } catch (e) {
+        extras = null;
+      }
+    }
+    return !!(
+      (extras && extras.payAmount) ||
+      chatMessage.messageTypeCode === 10 ||
+      chatMessage.msgTypeCode === 10 ||
+      chatMessage.payAmount
+    );
+  }
+
+  function extractContentString(content) {
+    if (!content) return '';
+    if (typeof content === 'string') return content;
+    if (Array.isArray(content)) {
+      return content
+        .map(function (item) {
+          if (!item) return '';
+          if (typeof item === 'string') return item;
+          if (typeof item === 'object') {
+            if (item.type === 'text') return item.value || '';
+            if (item.type === 'emoji') return '{' + (item.name || '이모티콘') + '}';
+          }
+          return '';
+        })
+        .join('');
+    }
+    return '';
+  }
+
+  function extractOriginalContent(chatMessage) {
+    if (!chatMessage) return null;
+    var raw = chatMessage.originalContent || chatMessage.content;
+    var text = extractContentString(raw);
+    if (!text) return null;
+    if (text.indexOf('블라인드') !== -1 || text.indexOf('클린봇') !== -1) return null;
+    return text;
+  }
+
   function stampChatItem(el) {
     if (!el || el.nodeType !== 1) return;
     if (el.hasAttribute('data-czp-chat-item')) return;
@@ -87,6 +146,23 @@
     el.setAttribute('data-czp-chat-item', '');
     var nick = extractNickname(msg);
     if (nick != null) el.setAttribute('data-czp-nick', String(nick));
+
+    var role = extractRole(msg);
+    if (role) el.setAttribute('data-czp-role', String(role).toLowerCase());
+
+    if (isDonation(msg)) {
+      el.setAttribute('data-czp-donation', 'true');
+    }
+
+    var original = extractOriginalContent(msg);
+    if (original) {
+      el.setAttribute('data-czp-original-content', original);
+    }
+
+    var msgId = msg.messageId || msg.msgId || (msg.time ? msg.time + '_' + (nick || '') : null);
+    if (msgId) {
+      el.setAttribute('data-czp-msg-id', String(msgId));
+    }
   }
 
   // 채팅 영역 안에서 추가되는 노드만 처리해 비용을 제한한다.

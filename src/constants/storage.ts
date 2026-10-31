@@ -55,9 +55,24 @@ export const CHAT_SIZE_OPTIONS = [
 ];
 export const CHEEZE_REMOVER = 'czp-cheeze-remover'; // 치즈 제거 여부
 export const BLIND_REMOVER = 'czp-blind-remover'; // 블라인드 챗 제거 여부
+export const BLIND_RESTORE_ENABLE = 'czp-blind-restore-enable'; // 블라인드 챗 원문 복구 여부
+export const BLIND_RESTORE_MODE = 'czp-blind-restore-mode'; // 블라인드 복구 모드 ('hover' | 'always')
+export type BlindRestoreMode = 'hover' | 'always';
+export const BLIND_RESTORE_MODE_DEFAULT: BlindRestoreMode = 'hover';
+
 export const SUBSCRIBE_REMOVER = 'czp-subscribe-remover'; // 구독 챗 제거 여부
 export const CHAT_BADGE_REMOVER = 'czp-chat-badge-remover'; // 채팅 뱃지 제거 여부
 export const CHEEZE_RANKING_REMOVER = 'czp-cheeze-ranking-remover'; // 주간 후원 랭킹 제거 여부
+
+// 채팅 모아보기 (Collector)
+export const CHAT_COLLECTOR_ENABLE = 'czp-chat-collector-enable'; // 모아보기 기능 활성화
+export const CHAT_COLLECTOR_ICON_ENABLE = 'czp-chat-collector-icon-enable'; // 채팅 헤더 아이콘 표시
+export const CHAT_COLLECTOR_ROLES = 'czp-chat-collector-roles'; // 수집 대상 역할 (streamer, manager, donation)
+export const CHAT_COLLECTOR_TARGET_USERS = 'czp-chat-collector-target-users'; // 지정 유저 닉네임 목록 (string[])
+export const CHAT_COLLECTOR_PANEL_HEIGHT = 'czp-chat-collector-panel-height'; // 분할 창 높이 (px, 기본 220)
+export const CHAT_COLLECTOR_ACTIVE = 'czp-chat-collector-active'; // 모아보기 창 열림/닫힘 상태
+export const CHAT_COLLECTOR_DEFAULT_ROLES = ['streamer', 'manager', 'donation'];
+export const CHAT_COLLECTOR_DEFAULT_HEIGHT = 220;
 
 // 미리보기
 export const PREVIEW_ENABLE = 'czp-preview-enable';

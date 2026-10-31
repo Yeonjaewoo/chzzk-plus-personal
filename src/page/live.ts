@@ -31,6 +31,8 @@ import FavoriteButton from '../components/button/FavoriteButton/FavoriteButton';
 import { findPlayerButtonList } from '../utils/playerDom';
 import { getChatActionArea, getChatContainer } from '../utils/chatDom';
 import { mountRecordCaptureButtons } from '../feature/recordCapture';
+import { mountCollectorPanel, mountHeaderButton, startCollectorObserver } from '../feature/chatCollector';
+import { startBlindObserver } from '../feature/blindRestore';
 
 const FAVORITE_ROOT_ID = 'chzzk-plus-favorite-btn';
 type ReactComponent = () => JSX.Element;
@@ -151,6 +153,12 @@ export const editLivePage = async () => {
   // 채팅 타임스탬프 (채팅 재구성 시 재관찰)
   chatTimestampSetting();
   chatEmojiSearchSetting();
+
+  // 채팅 모아보기 및 블라인드 복구
+  mountCollectorPanel();
+  mountHeaderButton();
+  startCollectorObserver();
+  startBlindObserver();
 
   const ensureMessageStorageButton = () => {
     const $donationTools = getChatActionArea();

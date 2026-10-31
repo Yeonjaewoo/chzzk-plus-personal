@@ -22,6 +22,8 @@ import { initQualityFix, syncQualityFix } from './feature/qualityFix';
 import { initFollowingList } from './feature/followingList';
 import { initWheelVolume } from './feature/wheelVolume';
 import { initLayoutCleanup } from './feature/layoutCleanup';
+import { initChatCollector } from './feature/chatCollector';
+import { initBlindRestore } from './feature/blindRestore';
 
 /**
  * MAIN world(페이지 컨텍스트)에서 동작하는 inject.js 를 주입한다.
@@ -114,6 +116,9 @@ const isIgnoredMutationTarget = (target: Node): boolean => {
         '#chzzk-plus-favorite-btn',
         '#czp-notice-item',
         '#czp-notice-panel',
+        '#czp-collector-panel',
+        '#czp-collector-header-btn-wrap',
+        '.czp-collector-panel',
       ].join(','),
     ),
   );
@@ -227,6 +232,8 @@ function installChildStyleObserver($layout: HTMLElement) {
   initFollowingList();
   initWheelVolume();
   initLayoutCleanup();
+  initChatCollector();
+  initBlindRestore();
   installRouteChangeObserver();
   installDocumentLayoutObserver();
   notifyContentReady();
