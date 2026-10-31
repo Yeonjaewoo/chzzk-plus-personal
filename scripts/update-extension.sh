@@ -269,6 +269,58 @@ select_targets() {
     fi
 
     if [ ${#candidates[@]} -eq 0 ]; then
+        log_warn '브라우저 설정 파일 접근 권한(macOS 개인정보 보호) 등으로 인해 자동 경로 탐색이 제한되었습니다.'
+        log_step '일반 설치 폴더에서 치즈 플러스 검색 중...'
+
+        local caller_dir
+        caller_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"
+        local probe_dirs=(
+            "$caller_dir/../chzzk-plus-extension"
+            "$caller_dir/chzzk-plus-extension"
+            "$HOME/Downloads/chzzk-plus-extension"
+            "$HOME/Documents/chzzk-plus-extension"
+            "$HOME/CheesePlus/dist"
+            "$HOME/CheesePlus"
+        )
+        local probe
+        for probe in "${probe_dirs[@]}"; do
+            [ -d "$probe" ] || continue
+            [ -f "$probe/manifest.json" ] || continue
+            local probe_name
+            probe_name="$(json_get "$probe/manifest.json" name)"
+            case "$probe_name" in
+                *"치즈 플러스"*|*"Cheese Plus"*)
+                    local real_probe
+                    real_probe="$(cd "$probe" 2>/dev/null && pwd -P)"
+                    if [ -n "$real_probe" ]; then
+                        local already_in=0
+                        local c
+                        for c in "${candidates[@]}"; do
+                            [ "$c" = "$real_probe" ] && already_in=1 && break
+                        done
+                        [ "$already_in" -eq 0 ] && candidates+=("$real_probe")
+                    fi
+                    ;;
+            esac
+        done
+    fi
+
+    if [ ${#candidates[@]} -eq 0 ]; then
+        if [ -t 0 ]; then
+            printf '\n치즈 플러스 확장 폴더를 자동으로 찾지 못했습니다.\n' >&2
+            printf 'chrome://extensions 에 로드한 폴더 경로를 입력하세요: ' >&2
+            local manual_path=''
+            read -r manual_path || manual_path=''
+            if [ -n "$manual_path" ]; then
+                manual_path="${manual_path/#\~/$HOME}"
+                if [ -d "$manual_path" ] && [ -f "$manual_path/manifest.json" ]; then
+                    candidates+=("$(cd "$manual_path" && pwd -P)")
+                fi
+            fi
+        fi
+    fi
+
+    if [ ${#candidates[@]} -eq 0 ]; then
         die "설치된 치즈 플러스를 찾지 못했습니다. chrome://extensions에 로드한 폴더를 --extension-path로 지정하세요."
     fi
 
