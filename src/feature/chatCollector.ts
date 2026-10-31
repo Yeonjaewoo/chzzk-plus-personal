@@ -68,9 +68,9 @@ export const createCollectorPanel = (): HTMLElement => {
   panel.className = 'czp-collector-panel';
   panel.style.height = `${panelHeight}px`;
 
-  // Header
+  // Header (전용 상단 바 - 네이티브 헤더와 겹치지 않도록 클래스 분리)
   const header = document.createElement('div');
-  header.className = 'czp-collector-header';
+  header.className = 'czp-collector-topbar';
 
   const titleArea = document.createElement('div');
   titleArea.className = 'czp-collector-title-area';
@@ -90,7 +90,7 @@ export const createCollectorPanel = (): HTMLElement => {
   clearBtn.addEventListener('click', e => {
     e.preventDefault();
     e.stopPropagation();
-    clearCollectedChats(currentChannelId);
+    clearCollectedChats(getCurrentChannelId());
     const list = panel.querySelector('.czp-collector-list');
     if (list) {
       list.innerHTML = '<div class="czp-collector-empty">수집된 채팅이 없습니다.</div>';
@@ -155,14 +155,21 @@ export const createCollectorPanel = (): HTMLElement => {
   return panel;
 };
 
-export const renderSavedMessages = (): void => {
+export const renderSavedMessages = (targetChannelId: string = getCurrentChannelId()): void => {
   const panel = getCollectorPanel();
   if (!panel) return;
 
   const list = panel.querySelector<HTMLElement>('.czp-collector-list');
   if (!list) return;
 
-  const saved = getCollectedChats(currentChannelId);
+  const channel = targetChannelId || getCurrentChannelId();
+  if (!channel || channel === 'unknown') {
+    list.innerHTML = '<div class="czp-collector-empty">수집된 채팅이 없습니다.</div>';
+    updateBadgeCount(0);
+    return;
+  }
+
+  const saved = getCollectedChats(channel);
   if (saved.length === 0) {
     list.innerHTML = '<div class="czp-collector-empty">수집된 채팅이 없습니다.</div>';
     updateBadgeCount(0);
@@ -189,28 +196,54 @@ export const mountCollectorPanel = (): void => {
   const container = document.querySelector<HTMLElement>(CHAT_CONTAINER);
   if (!container) return;
 
-  const anchor = getChatLog(container) ?? getChatMessageList(container);
+  const header = findChatHeader();
+  const anchor = header ?? getChatLog(container);
   // anchor 는 반드시 container(#aside-chatting) 내부에 온전히 위치해야 함
-  if (!anchor || anchor === container || !container.contains(anchor) || !anchor.parentElement) {
+  if (!anchor || anchor === container || !container.contains(anchor)) {
     return;
   }
 
   let panel = getCollectorPanel();
+  const isNew = !panel;
   if (!panel) {
     panel = createCollectorPanel();
-    anchor.parentElement.insertBefore(panel, anchor);
-  } else if (panel.parentElement !== anchor.parentElement) {
-    anchor.parentElement.insertBefore(panel, anchor);
+  }
+
+  // 헤더가 있으면 헤더 바로 뒤에 마운트하여 가상화 메시지 리스트([role="log"])와 React DOM 충돌 방지
+  if (header && container.contains(header)) {
+    if (panel.previousElementSibling !== header) {
+      header.insertAdjacentElement('afterend', panel);
+    }
+  } else {
+    // 헤더가 없는 경우: role="log" 또는 메시지 리스트의 최상위 래퍼(aside 직계 자식)를 찾아 그 앞에 삽입
+    const log = getChatLog(container) ?? getChatMessageList(container);
+    if (!log) return;
+
+    let targetSibling: HTMLElement | null = log;
+    while (targetSibling && targetSibling.parentElement && targetSibling.parentElement !== container) {
+      targetSibling = targetSibling.parentElement;
+    }
+
+    if (targetSibling && targetSibling.parentElement === container) {
+      if (panel.nextElementSibling !== targetSibling) {
+        container.insertBefore(panel, targetSibling);
+      }
+    } else if (panel.parentElement !== container) {
+      container.prepend(panel);
+    }
   }
 
   panel.style.display = 'flex';
   panel.style.height = `${panelHeight}px`;
 
-  // 채널이 달라졌거나 초기화 시 저장된 세션 복원
+  // 채널 세션 복원: 패널이 새로 마운트되었거나 채널이 변경되었으면 즉시 복원
   const channel = getCurrentChannelId();
-  if (currentChannelId !== channel) {
+  if (channel && channel !== 'unknown') {
+    const channelChanged = currentChannelId !== channel;
     currentChannelId = channel;
-    renderSavedMessages();
+    if (isNew || channelChanged) {
+      renderSavedMessages(channel);
+    }
   }
 };
 
@@ -227,6 +260,7 @@ export const findChatHeader = (): HTMLElement | null => {
     document.querySelector<HTMLElement>('[class*="live_chatting_container"], [class*="chatting_container"]');
   if (!container) return null;
 
+  // 1. 클래스 기반 네이티브 헤더 컨테이너 탐색 (모아보기 패널 내부 배제)
   const selectors = [
     ':is([class*="live_chatting_header_container"], [class*="_header_container_"])',
     '[class*="live_chatting_header"]',
@@ -234,15 +268,40 @@ export const findChatHeader = (): HTMLElement | null => {
     'header',
   ];
   for (const sel of selectors) {
-    const el = container.querySelector<HTMLElement>(sel);
-    if (el) return el;
+    const candidate = Array.from(container.querySelectorAll<HTMLElement>(sel)).find(
+      el => !el.closest(`#${COLLECTOR_PANEL_ID}, .czp-collector-panel`),
+    );
+    if (candidate) return candidate;
   }
 
-  const btn = container.querySelector<HTMLButtonElement>(
-    'button[class*="live_chatting_header_button"], button[aria-label*="접기"], button[aria-label*="설정"], button[title*="접기"], button[title*="설정"]',
-  );
-  if (btn?.parentElement?.parentElement) {
-    return btn.parentElement.parentElement;
+  // 2. 헤더 버튼 기반 상위 탐색 (헤더 컨테이너 추정)
+  const nativeBtn = Array.from(
+    container.querySelectorAll<HTMLButtonElement>(
+      'button[class*="live_chatting_header_button"], button[aria-label*="접기"], button[aria-label*="설정"], button[title*="접기"], button[title*="설정"]',
+    ),
+  ).find(b => !b.closest(`#${COLLECTOR_PANEL_ID}, .czp-collector-panel, #${COLLECTOR_BTN_ID}`));
+
+  if (nativeBtn) {
+    const btnWrapper = nativeBtn.parentElement;
+    const toolsContainer = btnWrapper?.parentElement;
+    const headerContainer = toolsContainer?.parentElement;
+    if (
+      headerContainer &&
+      headerContainer !== container &&
+      !headerContainer.closest(`#${COLLECTOR_PANEL_ID}, .czp-collector-panel`)
+    ) {
+      return headerContainer;
+    }
+    if (
+      toolsContainer &&
+      toolsContainer !== container &&
+      !toolsContainer.closest(`#${COLLECTOR_PANEL_ID}, .czp-collector-panel`)
+    ) {
+      return toolsContainer;
+    }
+    if (btnWrapper && btnWrapper !== container && !btnWrapper.closest(`#${COLLECTOR_PANEL_ID}, .czp-collector-panel`)) {
+      return btnWrapper;
+    }
   }
 
   return null;
@@ -254,15 +313,18 @@ export const mountHeaderButton = (): void => {
     return;
   }
 
+  const header = findChatHeader();
+  if (!header) return;
+
+  // 모아보기 패널 내부에는 절대 버튼을 넣지 않는다.
+  if (header.closest(`#${COLLECTOR_PANEL_ID}, .czp-collector-panel`)) return;
+
   const existing = document.getElementById(COLLECTOR_BTN_ID);
-  if (existing && document.body.contains(existing)) {
+  if (existing && header.contains(existing)) {
     updateHeaderButtonState();
     return;
   }
   existing?.remove();
-
-  const header = findChatHeader();
-  if (!header) return;
 
   const wrapper = document.createElement('div');
   wrapper.id = COLLECTOR_BTN_ID;
@@ -281,8 +343,9 @@ export const mountHeaderButton = (): void => {
 
   wrapper.appendChild(btn);
 
+  // 헤더 안의 네이티브 버튼(접기/설정 등) 바로 앞에 삽입
   const existingBtn = Array.from(header.querySelectorAll<HTMLButtonElement>('button')).find(
-    b => !b.closest(`#${COLLECTOR_BTN_ID}`),
+    b => !b.closest(`#${COLLECTOR_BTN_ID}, #${COLLECTOR_PANEL_ID}, .czp-collector-panel`),
   );
 
   if (existingBtn && existingBtn.parentElement) {
@@ -372,23 +435,14 @@ export const matchesCollectorFilter = (item: HTMLElement): boolean => {
 };
 
 export const processChatItemForCollector = (item: HTMLElement): void => {
+  if (!isEnabled) return;
   if (!matchesCollectorFilter(item)) return;
-
-  const panel = getCollectorPanel();
-  if (!panel) return;
-
-  const list = panel.querySelector<HTMLElement>('.czp-collector-list');
-  if (!list) return;
 
   const rawMsgId =
     item.getAttribute('data-czp-msg-id') ||
     `${Date.now()}_${item.getAttribute(DATA_CHAT_NICK) || ''}_${item.textContent?.slice(0, 10) || ''}`;
   const safeMsgId =
     typeof CSS !== 'undefined' && CSS.escape ? CSS.escape(rawMsgId) : rawMsgId.replace(/["\\]/g, '\\$&');
-
-  if (list.querySelector(`[data-czp-collected-id="${safeMsgId}"]`)) {
-    return;
-  }
 
   const clone = item.cloneNode(true) as HTMLElement;
   clone.classList.add('czp-collected-item');
@@ -397,37 +451,52 @@ export const processChatItemForCollector = (item: HTMLElement): void => {
   clone.style.transform = 'none';
   clone.style.width = '100%';
 
-  const emptyMsg = list.querySelector('.czp-collector-empty');
-  if (emptyMsg) {
-    emptyMsg.remove();
+  const channel = getCurrentChannelId();
+  if (channel && channel !== 'unknown' && currentChannelId !== channel) {
+    currentChannelId = channel;
+    renderSavedMessages(channel);
   }
 
-  list.appendChild(clone);
+  const panel = getCollectorPanel();
+  const list = panel?.querySelector<HTMLElement>('.czp-collector-list');
 
-  // 200개 초과 시 오래된 메시지 제거
-  while (list.children.length > 200) {
-    list.removeChild(list.firstElementChild!);
+  // 활성 패널이 있고 현재 채널과 일치하면 화면에 즉시 표시
+  if (list && (!currentChannelId || currentChannelId === channel)) {
+    if (!list.querySelector(`[data-czp-collected-id="${safeMsgId}"]`)) {
+      const emptyMsg = list.querySelector('.czp-collector-empty');
+      if (emptyMsg) {
+        emptyMsg.remove();
+      }
+
+      list.appendChild(clone);
+
+      while (list.children.length > 200) {
+        list.removeChild(list.firstElementChild!);
+      }
+
+      updateBadgeCount();
+
+      const isScrolledUp = list.scrollTop + list.clientHeight < list.scrollHeight - 60;
+      if (!isScrolledUp) {
+        list.scrollTop = list.scrollHeight;
+      }
+    }
   }
 
-  updateBadgeCount();
-
-  // 자동 스크롤 (사용자가 위로 스크롤 중이 아닐 때)
-  const isScrolledUp = list.scrollTop + list.clientHeight < list.scrollHeight - 60;
-  if (!isScrolledUp) {
-    list.scrollTop = list.scrollHeight;
+  // 패널이 닫혀있거나 아직 마운트되지 않은 상태여도 채널별 세션 스토리지에 무조건 저장 보장
+  if (channel && channel !== 'unknown') {
+    currentChannelId = channel;
+    const record: CollectedChatRecord = {
+      id: rawMsgId,
+      channelId: channel,
+      time: Date.now(),
+      nickname: item.getAttribute(DATA_CHAT_NICK) || getChatNickname(item) || '',
+      role: item.getAttribute('data-czp-role') || undefined,
+      isDonation: item.getAttribute('data-czp-donation') === 'true',
+      html: clone.outerHTML,
+    };
+    saveCollectedChat(record, channel);
   }
-
-  // 세션 스토리지에 저장
-  const record: CollectedChatRecord = {
-    id: rawMsgId,
-    channelId: currentChannelId,
-    time: Date.now(),
-    nickname: item.getAttribute(DATA_CHAT_NICK) || getChatNickname(item) || '',
-    role: item.getAttribute('data-czp-role') || undefined,
-    isDonation: item.getAttribute('data-czp-donation') === 'true',
-    html: clone.outerHTML,
-  };
-  saveCollectedChat(record, currentChannelId);
 };
 
 const handleChatMutations = (mutations: MutationRecord[]): void => {
@@ -528,9 +597,18 @@ export const initChatCollector = (): void => {
 
       if (collectorKeepAliveTimer === null && typeof window !== 'undefined') {
         collectorKeepAliveTimer = window.setInterval(() => {
+          const channel = getCurrentChannelId();
+          if (channel === 'unknown' || !document.querySelector(CHAT_CONTAINER)) {
+            return;
+          }
+          if (channel !== currentChannelId) {
+            currentChannelId = channel;
+            renderSavedMessages(channel);
+          }
           if (isEnabled && isIconEnabled) {
             const btn = document.getElementById(COLLECTOR_BTN_ID);
-            if (!btn || !document.body.contains(btn)) {
+            const header = findChatHeader();
+            if (!btn || !document.body.contains(btn) || (header && !header.contains(btn))) {
               mountHeaderButton();
             }
           }

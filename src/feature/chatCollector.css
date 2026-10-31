@@ -12,7 +12,7 @@
   z-index: 10;
 }
 
-.czp-collector-header {
+.czp-collector-topbar {
   color: rgba(255, 255, 255, 0.85);
   user-select: none;
   box-sizing: border-box;

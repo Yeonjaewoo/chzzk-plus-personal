@@ -14,6 +14,9 @@ import {
   findChatHeader,
   mountHeaderButton,
   mountCollectorPanel,
+  unmountCollectorPanel,
+  renderSavedMessages,
+  processChatItemForCollector,
 } from '../src/feature/chatCollector';
 
 describe('Chat Collector Store', () => {
@@ -239,5 +242,120 @@ describe('Chat Collector Filtering & DOM', () => {
     expect(panel).not.toBeNull();
     expect(panel?.parentElement).toBe(chatAside);
     expect(panel?.nextElementSibling).toBe(chatLog);
+  });
+
+  it('keeps header button intact when collector panel is toggled off (unmounted)', () => {
+    const chatContainer = document.createElement('aside');
+    chatContainer.id = 'aside-chatting';
+
+    const header = document.createElement('div');
+    header.className = 'live_chatting_header_container__abc';
+
+    const nativeBtn = document.createElement('button');
+    header.appendChild(nativeBtn);
+    chatContainer.appendChild(header);
+    document.body.appendChild(chatContainer);
+
+    mountHeaderButton();
+    const btnWrap = document.getElementById('czp-collector-header-btn-wrap');
+    expect(btnWrap).not.toBeNull();
+    expect(header.contains(btnWrap)).toBe(true);
+
+    // 패널 마운트 후 언마운트(닫기)
+    mountCollectorPanel();
+    const panel = getCollectorPanel();
+    expect(panel).not.toBeNull();
+
+    unmountCollectorPanel();
+    expect(panel?.style.display).toBe('none');
+
+    // 패널이 닫혀도 헤더 버튼은 사라지지 않고 그대로 DOM에 유지되어야 함
+    expect(document.getElementById('czp-collector-header-btn-wrap')).toBe(btnWrap);
+    expect(header.contains(btnWrap)).toBe(true);
+  });
+
+  it('saves matching chats into sessionStorage even if collector panel is not mounted', () => {
+    sessionStorage.clear();
+    // 가상 채널 URL 세팅
+    window.history.pushState({}, '', '/live/channel_test_closed_panel');
+
+    const chatItem = document.createElement('div');
+    chatItem.setAttribute('data-czp-role', 'streamer');
+    chatItem.setAttribute('data-czp-nick', '테스트스트리머');
+    chatItem.setAttribute('data-czp-msg-id', 'test_msg_offline_1');
+    chatItem.textContent = '패널이 꺼져있을 때 온 스트리머 채팅';
+
+    // 패널이 DOM에 없는 상태에서 수집 처리 실행
+    expect(getCollectorPanel()).toBeNull();
+    processChatItemForCollector(chatItem);
+
+    // 세션 스토리지에 정상 저장되어야 함
+    const saved = getCollectedChats('channel_test_closed_panel');
+    expect(saved).toHaveLength(1);
+    expect(saved[0].id).toBe('test_msg_offline_1');
+    expect(saved[0].nickname).toBe('테스트스트리머');
+  });
+
+  it('restores collected chats when navigating A -> B -> A', () => {
+    sessionStorage.clear();
+
+    const channelA = 'channel_alpha';
+    const channelB = 'channel_beta';
+
+    // 1. Channel A 에서 메시지 2개 수집
+    saveCollectedChat(
+      {
+        id: 'msg_a_1',
+        channelId: channelA,
+        time: 1000,
+        nickname: '알파방장',
+        role: 'streamer',
+        html: '<div class="czp-collected-item" data-czp-collected-id="msg_a_1">알파 1</div>',
+      },
+      channelA,
+    );
+    saveCollectedChat(
+      {
+        id: 'msg_a_2',
+        channelId: channelA,
+        time: 2000,
+        nickname: '알파매니저',
+        role: 'manager',
+        html: '<div class="czp-collected-item" data-czp-collected-id="msg_a_2">알파 2</div>',
+      },
+      channelA,
+    );
+
+    // 2. Channel B 에서 메시지 1개 수집
+    saveCollectedChat(
+      {
+        id: 'msg_b_1',
+        channelId: channelB,
+        time: 3000,
+        nickname: '베타방장',
+        role: 'streamer',
+        html: '<div class="czp-collected-item" data-czp-collected-id="msg_b_1">베타 1</div>',
+      },
+      channelB,
+    );
+
+    // 패널 생성 및 body 부착
+    const panel = createCollectorPanel();
+    document.body.appendChild(panel);
+
+    // Channel B 진입 시뮬레이션
+    renderSavedMessages(channelB);
+    let items = panel.querySelectorAll('.czp-collected-item');
+    expect(items).toHaveLength(1);
+    expect(items[0].getAttribute('data-czp-collected-id')).toBe('msg_b_1');
+    expect(panel.querySelector('.czp-collector-count')?.textContent).toBe('1개');
+
+    // Channel A 로 복귀 시뮬레이션
+    renderSavedMessages(channelA);
+    items = panel.querySelectorAll('.czp-collected-item');
+    expect(items).toHaveLength(2);
+    expect(items[0].getAttribute('data-czp-collected-id')).toBe('msg_a_1');
+    expect(items[1].getAttribute('data-czp-collected-id')).toBe('msg_a_2');
+    expect(panel.querySelector('.czp-collector-count')?.textContent).toBe('2개');
   });
 });
