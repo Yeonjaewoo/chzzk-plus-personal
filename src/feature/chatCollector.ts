@@ -254,18 +254,46 @@ export const unmountCollectorPanel = (): void => {
   }
 };
 
+export const findChatTitleElement = (container: HTMLElement): HTMLElement | null => {
+  const elements = Array.from(container.querySelectorAll<HTMLElement>('*'));
+  for (const el of elements) {
+    if (el.closest('[role="log"], input, textarea, form, .czp-collector-panel, .czp-collector-topbar')) continue;
+    if (el.children.length === 0 && el.textContent?.trim() === '채팅') {
+      return el;
+    }
+  }
+  return null;
+};
+
 export const findChatHeader = (): HTMLElement | null => {
   const container =
     document.querySelector<HTMLElement>(CHAT_CONTAINER) ||
     document.querySelector<HTMLElement>('[class*="live_chatting_container"], [class*="chatting_container"]');
   if (!container) return null;
 
-  // 모아보기 자체 패널, 고정핀/미션 박스, 메시지 가상 리스트 배제
+  // 1. "채팅" 타이틀 요소를 기반으로 최상단 1열 네이티브 헤더 탐색 (가장 정확하고 확실함)
+  const titleEl = findChatTitleElement(container);
+  if (titleEl) {
+    let curr: HTMLElement | null = titleEl;
+    let headerCandidate: HTMLElement | null = null;
+    while (curr && curr !== container) {
+      if (curr.parentElement === container) {
+        headerCandidate = curr;
+        break;
+      }
+      curr = curr.parentElement;
+    }
+    if (headerCandidate) {
+      return headerCandidate;
+    }
+  }
+
+  // 모아보기 자체 패널, 고정핀/미션/중계정보/랭킹 박스, 메시지 가상 리스트 배제
   const isInvalidCandidate = (el: Element): boolean => {
     if (el.closest(`#${COLLECTOR_PANEL_ID}, .czp-collector-panel`)) return true;
     if (
       el.closest(
-        '[class*="fixed_mission"], [class*="czp-message-pin"], [class*="live_chatting_fixed_mission"]',
+        '[class*="fixed"], [class*="mission"], [class*="pin"], [class*="relay"], [class*="match"], [class*="ranking"], [class*="popup"], [class*="donation"]',
       )
     ) {
       return true;
@@ -274,7 +302,7 @@ export const findChatHeader = (): HTMLElement | null => {
     return false;
   };
 
-  // 1. 헤더 컨테이너 셀렉터 탐색
+  // 2. 헤더 컨테이너 셀렉터 탐색
   const selectors = [
     ':is([class*="live_chatting_header_container"], [class*="_header_container_"])',
     '[class*="live_chatting_header"]',
@@ -292,7 +320,7 @@ export const findChatHeader = (): HTMLElement | null => {
     }
   }
 
-  // 2. 헤더 버튼 기반 탐색 (접기 또는 설정 버튼의 상위 컨테이너)
+  // 3. 헤더 버튼 기반 탐색 (접기 또는 설정 버튼의 상위 컨테이너)
   const buttons = Array.from(
     container.querySelectorAll<HTMLButtonElement>(
       'button[class*="header"], button[aria-label*="접기"], button[aria-label*="설정"], button[title*="접기"], button[title*="설정"]',
@@ -327,22 +355,31 @@ export const mountHeaderButton = (): void => {
   const header = findChatHeader();
   if (!header) return;
 
-  // 모아보기 패널 또는 고정/미션 영역 내부에는 절대 버튼을 넣지 않는다.
+  // 모아보기 패널 또는 고정/미션/중계 영역 내부에는 절대 버튼을 넣지 않는다.
   if (
     header.closest(
-      `#${COLLECTOR_PANEL_ID}, .czp-collector-panel, [class*="fixed_mission"], [class*="czp-message-pin"], [class*="live_chatting_fixed_mission"]`,
+      `#${COLLECTOR_PANEL_ID}, .czp-collector-panel, [class*="fixed"], [class*="mission"], [class*="pin"], [class*="relay"], [class*="match"]`,
     )
   ) {
     return;
   }
 
-  // 헤더 내 버튼 목록 탐색 (고정 미션 배제)
+  const titleEl =
+    findChatTitleElement(header) ?? (header.parentElement ? findChatTitleElement(header.parentElement) : null);
+
+  // 헤더 내 버튼 목록 탐색
   const buttons = Array.from(header.querySelectorAll<HTMLButtonElement>('button')).filter(
     b =>
       !b.closest(
-        `#${COLLECTOR_BTN_ID}, #${COLLECTOR_PANEL_ID}, .czp-collector-panel, [class*="fixed_mission"], [class*="czp-message-pin"]`,
+        `#${COLLECTOR_BTN_ID}, #${COLLECTOR_PANEL_ID}, .czp-collector-panel, [class*="fixed"], [class*="mission"], [class*="pin"], [class*="relay"], [class*="match"]`,
       ),
   );
+
+  // "채팅" 타이틀 뒤에 위치하는 우측 버튼 후보군 우선 선별
+  const rightButtons = titleEl
+    ? buttons.filter(b => (titleEl.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0)
+    : buttons;
+  const targetCandidates = rightButtons.length > 0 ? rightButtons : buttons;
 
   // 세로 점 3개(설정/옵션/더보기) 버튼 탐색
   // (목표: "채팅" 타이틀 오른쪽, "세로 점 3개" 버튼 바로 왼쪽에 위치시킴)
@@ -350,15 +387,15 @@ export const mountHeaderButton = (): void => {
 
   // 1순위: aria-label/title 에 설정/옵션/더보기/메뉴 키워드가 있는 버튼 (접기/닫기 제외)
   dotsBtn =
-    buttons.find(b => {
+    targetCandidates.find(b => {
       const label = (b.getAttribute('aria-label') || b.getAttribute('title') || '').toLowerCase();
-      return /설정|더보기|옵션|메뉴|setting|more|menu/.test(label) && !/접기|닫기|펼치기|fold|close/.test(label);
+      return /설정|더보기|옵션|메뉴|setting|more|option|menu/.test(label) && !/접기|닫기|펼치기|fold|close/.test(label);
     }) || null;
 
   // 2순위: 3개의 점(circle 3개 또는 dots svg)을 가진 버튼
   if (!dotsBtn) {
     dotsBtn =
-      buttons.find(b => {
+      targetCandidates.find(b => {
         const circles = b.querySelectorAll('circle');
         if (circles.length === 3) return true;
         const html = b.innerHTML.toLowerCase();
@@ -368,7 +405,7 @@ export const mountHeaderButton = (): void => {
 
   // 3순위: 접기/닫기 버튼이 아닌 다른 버튼 중 마지막 버튼
   if (!dotsBtn) {
-    const nonFoldButtons = buttons.filter(b => {
+    const nonFoldButtons = targetCandidates.filter(b => {
       const label = (b.getAttribute('aria-label') || b.getAttribute('title') || '').toLowerCase();
       return !/접기|닫기|펼치기|fold|close/.test(label);
     });
@@ -377,23 +414,57 @@ export const mountHeaderButton = (): void => {
     }
   }
 
-  // 4순위: buttons 배열의 마지막 버튼 (우측 끝 버튼)
-  if (!dotsBtn && buttons.length > 0) {
-    dotsBtn = buttons[buttons.length - 1];
+  // 4순위: targetCandidates 배열의 마지막 버튼
+  if (!dotsBtn && targetCandidates.length > 0) {
+    dotsBtn = targetCandidates[targetCandidates.length - 1];
   }
 
-  // 대상 버튼이 발견되면 해당 버튼의 래퍼(div) 또는 버튼 바로 앞에 삽입
-  const targetSibling =
-    dotsBtn?.parentElement && dotsBtn.parentElement !== header
-      ? dotsBtn.parentElement
-      : dotsBtn;
+  // 삽입 위치 결정:
+  // dotsBtn 이 있는 툴바 컨테이너 내부에서 dotsBtn(또는 dotsBtn 의 직계 wrapper) 바로 앞에 삽입
+  let targetContainer: HTMLElement = header;
+  let targetSibling: HTMLElement | null = dotsBtn;
+
+  if (dotsBtn && dotsBtn.parentElement && dotsBtn.parentElement !== header) {
+    const p1 = dotsBtn.parentElement;
+    const p2 = p1.parentElement;
+
+    // Pattern 1: p1 은 버튼 1개만 감싸는 wrapper 이고, p2 가 툴바 컨테이너인 경우
+    if (p2 && p2 !== header && p1.children.length === 1) {
+      targetContainer = p2;
+      targetSibling = p1;
+    }
+    // Pattern 2: p1 자체가 툴바 컨테이너인 경우
+    else {
+      targetContainer = p1;
+      targetSibling = dotsBtn;
+    }
+  } else if (dotsBtn) {
+    // Pattern 3: dotsBtn 이 header 직계 자식인 경우
+    targetContainer = header;
+    targetSibling = dotsBtn;
+  } else if (titleEl) {
+    // dotsBtn 을 찾지 못한 경우: titleEl 뒤에 삽입
+    targetContainer = titleEl.parentElement || header;
+    targetSibling = titleEl.nextElementSibling as HTMLElement | null;
+  }
+
+  // 툴바 컨테이너가 축소되거나 숨겨지지 않도록 보장
+  if (targetContainer !== header) {
+    targetContainer.style.display = 'flex';
+    targetContainer.style.alignItems = 'center';
+    targetContainer.style.overflow = 'visible';
+    targetContainer.style.width = 'auto';
+    targetContainer.style.minWidth = 'fit-content';
+  }
 
   const existing = document.getElementById(COLLECTOR_BTN_ID);
-  if (existing && header.contains(existing)) {
-    if (!targetSibling || existing.nextElementSibling === targetSibling) {
+  if (existing && targetContainer.contains(existing)) {
+    if (targetSibling && existing.nextElementSibling === targetSibling) {
       updateHeaderButtonState();
       return;
     }
+    existing.remove();
+  } else if (existing) {
     existing.remove();
   }
 
@@ -415,10 +486,10 @@ export const mountHeaderButton = (): void => {
 
   wrapper.appendChild(btn);
 
-  if (targetSibling && targetSibling.parentElement) {
-    targetSibling.parentElement.insertBefore(wrapper, targetSibling);
+  if (targetSibling && targetSibling.parentElement === targetContainer) {
+    targetContainer.insertBefore(wrapper, targetSibling);
   } else {
-    header.appendChild(wrapper);
+    targetContainer.appendChild(wrapper);
   }
 };
 

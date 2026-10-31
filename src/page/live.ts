@@ -31,7 +31,12 @@ import FavoriteButton from '../components/button/FavoriteButton/FavoriteButton';
 import { findPlayerButtonList } from '../utils/playerDom';
 import { getChatActionArea, getChatContainer } from '../utils/chatDom';
 import { mountRecordCaptureButtons } from '../feature/recordCapture';
-import { mountCollectorPanel, mountHeaderButton, startCollectorObserver } from '../feature/chatCollector';
+import {
+  mountCollectorPanel,
+  mountHeaderButton,
+  startCollectorObserver,
+  renderSavedMessages,
+} from '../feature/chatCollector';
 import { startBlindObserver } from '../feature/blindRestore';
 
 const FAVORITE_ROOT_ID = 'chzzk-plus-favorite-btn';
@@ -159,6 +164,7 @@ export const editLivePage = async () => {
   mountHeaderButton();
   startCollectorObserver();
   startBlindObserver();
+  renderSavedMessages();
 
   const ensureMessageStorageButton = () => {
     const $donationTools = getChatActionArea();

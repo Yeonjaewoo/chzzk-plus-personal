@@ -11,6 +11,7 @@ import {
   createCollectorPanel,
   getCollectorPanel,
   updateBadgeCount,
+  findChatTitleElement,
   findChatHeader,
   mountHeaderButton,
   mountCollectorPanel,
@@ -421,5 +422,96 @@ describe('Chat Collector Filtering & DOM', () => {
     // DOM 순서상 "채팅" 타이틀 뒤에 위치해야 함
     const pos = titleEl.compareDocumentPosition(btnWrap!);
     expect((pos & Node.DOCUMENT_POSITION_FOLLOWING) !== 0).toBe(true);
+  });
+
+  it('correctly handles match relay headers ("중계 정보 승리확률") and mounts button into Row 1 tools container', () => {
+    const chatAside = document.createElement('aside');
+    chatAside.id = 'aside-chatting';
+
+    // 1열: 네이티브 헤더 (접기, 채팅 타이틀, 우측 툴바 내 설정 버튼)
+    const row1Header = document.createElement('div');
+    row1Header.className = 'live_chatting_header__row1';
+
+    const foldBtn = document.createElement('button');
+    foldBtn.setAttribute('aria-label', '채팅창 접기');
+    row1Header.appendChild(foldBtn);
+
+    const titleH2 = document.createElement('h2');
+    titleH2.textContent = '채팅';
+    row1Header.appendChild(titleH2);
+
+    const tools = document.createElement('div');
+    tools.className = 'live_chatting_header_tools__right';
+    const settingsBtn = document.createElement('button');
+    settingsBtn.setAttribute('aria-label', '채팅 설정');
+    settingsBtn.innerHTML = '<svg><path d="dots"/></svg>';
+    tools.appendChild(settingsBtn);
+    row1Header.appendChild(tools);
+    chatAside.appendChild(row1Header);
+
+    // 2열: e스포츠/중계 정보 헤더 (버튼 포함)
+    const row2Relay = document.createElement('div');
+    row2Relay.className = 'live_chatting_header_relay__match';
+    const relayBtn = document.createElement('button');
+    relayBtn.textContent = '중계 정보 승리확률';
+    row2Relay.appendChild(relayBtn);
+    chatAside.appendChild(row2Relay);
+
+    // 3열: 가상 채팅 리스트
+    const chatLog = document.createElement('div');
+    chatLog.setAttribute('role', 'log');
+    chatAside.appendChild(chatLog);
+
+    document.body.appendChild(chatAside);
+
+    // 타이틀 탐색 확인
+    expect(findChatTitleElement(chatAside)).toBe(titleH2);
+
+    // findChatHeader() 는 2열(중계 정보)이 아닌 1열 헤더를 반환해야 함
+    expect(findChatHeader()).toBe(row1Header);
+
+    mountHeaderButton();
+
+    const btnWrap = document.getElementById('czp-collector-header-btn-wrap');
+    expect(btnWrap).not.toBeNull();
+    // 2열 중계 정보 헤더 내부에는 들어가지 않음
+    expect(row2Relay.contains(btnWrap)).toBe(false);
+    // 1열 tools 컨테이너 내부에서 설정 버튼 바로 앞에 위치함
+    expect(btnWrap?.parentElement).toBe(tools);
+    expect(btnWrap?.nextElementSibling).toBe(settingsBtn);
+  });
+
+  it('mounts collector button before dotsBtn when dotsBtn is a direct child of tools container (Pattern 2)', () => {
+    const chatAside = document.createElement('aside');
+    chatAside.id = 'aside-chatting';
+
+    const header = document.createElement('div');
+    header.className = 'live_chatting_header';
+
+    const titleSpan = document.createElement('span');
+    titleSpan.textContent = '채팅';
+    header.appendChild(titleSpan);
+
+    const toolbar = document.createElement('div');
+    toolbar.className = 'toolbar';
+
+    const dotsButton = document.createElement('button');
+    dotsButton.setAttribute('title', '더보기');
+    dotsButton.innerHTML = '<svg><circle cx="1" cy="1" r="1"/><circle cx="1" cy="5" r="1"/><circle cx="1" cy="9" r="1"/></svg>';
+    toolbar.appendChild(dotsButton);
+    header.appendChild(toolbar);
+    chatAside.appendChild(header);
+    document.body.appendChild(chatAside);
+
+    mountHeaderButton();
+
+    const btnWrap = document.getElementById('czp-collector-header-btn-wrap');
+    expect(btnWrap).not.toBeNull();
+    // toolbar 직계 자식으로 dotsButton 바로 앞에 삽입되어야 함
+    expect(btnWrap?.parentElement).toBe(toolbar);
+    expect(btnWrap?.nextElementSibling).toBe(dotsButton);
+    // toolbar flex 스타일이 적용되어 숨겨지지 않아야 함
+    expect(toolbar.style.display).toBe('flex');
+    expect(toolbar.style.overflow).toBe('visible');
   });
 });
