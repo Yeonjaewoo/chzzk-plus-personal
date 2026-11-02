@@ -65,36 +65,25 @@ describe('Blind Chat Restore', () => {
     expect(extractOriginalText(item)).toBe('이것은 원본 메시지입니다');
   });
 
-  it('prioritizes data-czp-original-content from MAIN world if present', () => {
+  it('caches original DOM text and restores when later blinded by moderator', () => {
     const item = document.createElement('div');
-    item.setAttribute('data-czp-original-content', '파이버에서 추출한 진짜 원본');
+    item.setAttribute('data-czp-msg-id', 'msg_mod_1');
 
     const textSpan = document.createElement('span');
-    textSpan.className = 'live_chatting_message_text__abc';
-    textSpan.textContent = '클린봇이 부적절한 표현을 감지한 메시지입니다.';
+    textSpan.className = 'live_chatting_message_text__abc _text_1s877_1';
+    textSpan.textContent = '매니저에게 제재받기 전 작성한 원래 채팅';
     item.appendChild(textSpan);
 
+    // 채팅이 처음 도착했을 때 DOM 텍스트 캐싱
     cacheOriginalMessage(item);
+    expect(extractOriginalText(item)).toBe('매니저에게 제재받기 전 작성한 원래 채팅');
 
-    expect(extractOriginalText(item)).toBe('파이버에서 추출한 진짜 원본');
-  });
+    // 이후 매니저에 의해 블라인드 처리됨 (텍스트 변경 및 클래스 부착)
+    textSpan.textContent = '블라인드 처리된 메시지입니다.';
+    item.className += ' live_chatting_message_is_hidden__abc';
 
-  it('restores text when blinded item is processed', () => {
-    const item = document.createElement('div');
-    item.setAttribute('data-czp-original-content', '되살릴 원본 내용');
-
-    const textSpan = document.createElement('span');
-    textSpan.className = 'live_chatting_message_text__abc';
-    textSpan.textContent = '클린봇이 부적절한 표현을 감지한 메시지입니다.';
-    item.appendChild(textSpan);
-
-    // Initial cache and restore check
-    cacheOriginalMessage(item);
-    expect(extractOriginalText(item)).toBe('되살릴 원본 내용');
-
-    // Test processBlindItem execution safety
     processBlindItem(item);
-    expect(item.getAttribute('data-czp-cached-text')).toBe('되살릴 원본 내용');
+    expect(extractOriginalText(item)).toBe('매니저에게 제재받기 전 작성한 원래 채팅');
   });
 
   it('prevents infinite attribute mutation loop by checking existing cached attribute', () => {

@@ -621,7 +621,7 @@ function App({ showSidePanelButton = false }: AppProps) {
             <Checkbox id={BLIND_RESTORE_ENABLE}>
               <div className="menu">
                 <p className="menu-title">블라인드 챗 원문 복구</p>
-                <p className="menu-desc">클린봇 및 매니저에 의해 가려진 채팅의 원문 복구</p>
+                <p className="menu-desc">매니저 및 스트리머에 의해 삭제·가려진 채팅의 원문 복구</p>
               </div>
             </Checkbox>
 

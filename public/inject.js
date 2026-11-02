@@ -156,70 +156,6 @@
     );
   }
 
-  function extractContentString(content) {
-    if (!content) return '';
-    if (typeof content === 'string') {
-      var trimmed = content.trim();
-      if (
-        (trimmed.charAt(0) === '{' && trimmed.charAt(trimmed.length - 1) === '}') ||
-        (trimmed.charAt(0) === '[' && trimmed.charAt(trimmed.length - 1) === ']')
-      ) {
-        try {
-          var parsed = JSON.parse(trimmed);
-          var fromParsed = extractContentString(parsed);
-          if (fromParsed) return fromParsed;
-        } catch (e) {
-          // not json, return trimmed
-        }
-      }
-      return content;
-    }
-    if (Array.isArray(content)) {
-      return content
-        .map(function (item) {
-          if (!item) return '';
-          if (typeof item === 'string') return item;
-          if (typeof item === 'object') {
-            if (item.type === 'text') return item.value || '';
-            if (item.type === 'emoji') return '{' + (item.name || '이모티콘') + '}';
-            if (item.value) return item.value;
-            if (item.content) return extractContentString(item.content);
-            if (item.text) return item.text;
-          }
-          return '';
-        })
-        .join('');
-    }
-    if (typeof content === 'object') {
-      if (content.value) return content.value;
-      if (content.content) return extractContentString(content.content);
-      if (content.text) return content.text;
-    }
-    return '';
-  }
-
-  function extractOriginalContent(chatMessage) {
-    if (!chatMessage) return null;
-    var raw =
-      chatMessage.originalContent ||
-      chatMessage.rawContent ||
-      chatMessage.unmaskedContent ||
-      chatMessage.originContent ||
-      (chatMessage.extras && (chatMessage.extras.originalContent || chatMessage.extras.originContent)) ||
-      chatMessage.content;
-    var text = extractContentString(raw);
-    if (!text) return null;
-    if (
-      text.indexOf('블라인드') !== -1 ||
-      text.indexOf('클린봇') !== -1 ||
-      text.indexOf('삭제된 메시지') !== -1 ||
-      text.indexOf('부적절한 표현') !== -1
-    ) {
-      return null;
-    }
-    return text;
-  }
-
   function stampChatItem(el) {
     if (!el || el.nodeType !== 1) return;
     if (el.hasAttribute('data-czp-chat-item')) return;
@@ -240,11 +176,6 @@
 
     if (isDonation(msg)) {
       el.setAttribute('data-czp-donation', 'true');
-    }
-
-    var original = extractOriginalContent(msg);
-    if (original) {
-      el.setAttribute('data-czp-original-content', original);
     }
 
     var msgId = msg.messageId || msg.msgId || (msg.time ? msg.time + '_' + (nick || '') : null);

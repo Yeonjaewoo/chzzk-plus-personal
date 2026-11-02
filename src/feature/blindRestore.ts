@@ -103,9 +103,6 @@ export const isBlindItem = (item: HTMLElement): boolean => {
 };
 
 export const extractOriginalText = (item: HTMLElement): string | null => {
-  const fromAttr = item.getAttribute('data-czp-original-content');
-  if (fromAttr && !isBlindedText(fromAttr)) return fromAttr;
-
   const cachedAttr = item.getAttribute('data-czp-cached-text');
   if (cachedAttr && !isBlindedText(cachedAttr)) return cachedAttr;
 
@@ -114,10 +111,6 @@ export const extractOriginalText = (item: HTMLElement): string | null => {
     const fromMap = messageTextCache.get(msgId);
     if (fromMap && !isBlindedText(fromMap)) return fromMap;
   }
-
-  // 자식 요소에 찍혀 있는 속성 폴백
-  const childAttr = item.querySelector('[data-czp-original-content]')?.getAttribute('data-czp-original-content');
-  if (childAttr && !isBlindedText(childAttr)) return childAttr;
 
   const childCached = item.querySelector('[data-czp-cached-text]')?.getAttribute('data-czp-cached-text');
   if (childCached && !isBlindedText(childCached)) return childCached;
@@ -128,23 +121,10 @@ export const extractOriginalText = (item: HTMLElement): string | null => {
 export const cacheOriginalMessage = (item: HTMLElement): void => {
   if (item.hasAttribute('data-czp-cached-text')) return;
 
-  const fromAttr = item.getAttribute('data-czp-original-content');
   const msgId = item.getAttribute('data-czp-msg-id');
-
-  if (fromAttr && !isBlindedText(fromAttr)) {
-    item.setAttribute('data-czp-cached-text', fromAttr);
-    if (msgId) {
-      if (messageTextCache.size >= MAX_CACHE_SIZE) {
-        const oldestKey = messageTextCache.keys().next().value;
-        if (oldestKey) messageTextCache.delete(oldestKey);
-      }
-      messageTextCache.set(msgId, fromAttr);
-    }
-    return;
-  }
-
   const textEl = findTextElement(item);
   const text = textEl?.textContent?.trim();
+
   if (text && !isBlindedText(text)) {
     item.setAttribute('data-czp-cached-text', text);
     if (msgId) {
