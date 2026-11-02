@@ -96,4 +96,19 @@ describe('Blind Chat Restore', () => {
     processBlindItem(item);
     expect(item.getAttribute('data-czp-cached-text')).toBe('되살릴 원본 내용');
   });
+
+  it('prevents infinite attribute mutation loop by checking existing cached attribute', () => {
+    const item = document.createElement('div');
+    item.setAttribute('data-czp-cached-text', '이미 캐시된 내용');
+
+    item.setAttribute = (name: string, val: string) => {
+      if (name === 'data-czp-cached-text') {
+        throw new Error('Infinite mutation loop: attempted to set data-czp-cached-text again!');
+      }
+      Element.prototype.setAttribute.call(item, name, val);
+    };
+
+    // Should return immediately without re-setting attribute
+    expect(() => cacheOriginalMessage(item)).not.toThrow();
+  });
 });

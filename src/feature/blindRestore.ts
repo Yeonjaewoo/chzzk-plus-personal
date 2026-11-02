@@ -126,6 +126,8 @@ export const extractOriginalText = (item: HTMLElement): string | null => {
 };
 
 export const cacheOriginalMessage = (item: HTMLElement): void => {
+  if (item.hasAttribute('data-czp-cached-text')) return;
+
   const fromAttr = item.getAttribute('data-czp-original-content');
   const msgId = item.getAttribute('data-czp-msg-id');
 
@@ -262,22 +264,15 @@ const handleChatMutation = (mutations: MutationRecord[]): void => {
           }
         }
       });
-
-      // 기존 메시지 아이템 내부 텍스트가 바뀐 경우 (클린봇/매니저 블라인드로 사후 치환)
-      const target = mutation.target instanceof HTMLElement ? mutation.target : mutation.target.parentElement;
-      const item = target?.closest<HTMLElement>(
-        `[${DATA_CHAT_ITEM}], [class*="_item_"], [class*="live_chatting_list_item__"], [role="listitem"]`,
-      );
-      if (item) {
-        processBlindItem(item);
-      }
-    } else if (mutation.type === 'attributes' || mutation.type === 'characterData') {
-      const target = mutation.target instanceof HTMLElement ? mutation.target : mutation.target.parentElement;
-      const item = target?.closest<HTMLElement>(
-        `[${DATA_CHAT_ITEM}], [class*="_item_"], [class*="live_chatting_list_item__"], [role="listitem"]`,
-      );
-      if (item) {
-        processBlindItem(item);
+    } else if (mutation.type === 'attributes') {
+      if (mutation.attributeName === 'class') {
+        const target = mutation.target instanceof HTMLElement ? mutation.target : mutation.target.parentElement;
+        const item = target?.closest<HTMLElement>(
+          `[${DATA_CHAT_ITEM}], [class*="_item_"], [class*="live_chatting_list_item__"], [role="listitem"]`,
+        );
+        if (item && isBlindItem(item) && !item.hasAttribute('data-czp-blind-applied')) {
+          processBlindItem(item);
+        }
       }
     }
   }
@@ -303,8 +298,7 @@ export const startBlindObserver = (): void => {
     childList: true,
     subtree: true,
     attributes: true,
-    attributeFilter: ['class', 'style', 'data-czp-original-content', 'data-czp-cached-text'],
-    characterData: true,
+    attributeFilter: ['class'],
   });
 };
 

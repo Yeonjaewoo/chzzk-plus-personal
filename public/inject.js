@@ -38,57 +38,39 @@
     return null;
   }
 
-  function getChatMessageFromFiber(fiber) {
-    if (!fiber) return null;
-    var p = fiber.memoizedProps;
-    if (p) {
-      if (p.chatMessage) return p.chatMessage;
-      if (p.message && typeof p.message === 'object' && (p.message.content || p.message.originalContent || p.message.profile || p.message.userIdHash)) return p.message;
-      if (p.chat && typeof p.chat === 'object' && (p.chat.content || p.chat.originalContent || p.chat.profile)) return p.chat;
-      if (p.item && typeof p.item === 'object' && (p.item.content || p.item.originalContent || p.item.profile)) return p.item;
-      if (p.data && typeof p.data === 'object' && (p.data.content || p.data.originalContent || p.data.profile)) return p.data;
-    }
-    return null;
-  }
-
   // chzzk 의 채팅 메시지 객체를 props / fiber 트리에서 찾는다.
   // DOM 노드(HostComponent)에서 부모 React 컴포넌트(fiber.return)로 상향 탐색하여 props 를 확보한다.
   function findChatMessage(node) {
     var props = getReactProps(node);
     if (props) {
-      if (props.chatMessage) return props.chatMessage;
-      if (props.message && typeof props.message === 'object') return props.message;
-      if (props.children && props.children.props) {
-        var cp = props.children.props;
-        if (cp.chatMessage) return cp.chatMessage;
-        if (cp.message && typeof cp.message === 'object') return cp.message;
-      }
+      var fromProps =
+        (props.children && props.children.props && props.children.props.chatMessage) ||
+        props.chatMessage ||
+        (props.children && props.children.props && props.children.props.message) ||
+        props.message;
+      if (fromProps) return fromProps;
     }
 
     var fiber = getReactFiber(node);
     if (!fiber) return null;
 
-    // 1. 자기 자신
-    var msg = getChatMessageFromFiber(fiber);
-    if (msg) return msg;
-
-    // 2. 부모 컴포넌트 방향(return) 탐색 (HostComponent -> React 컴포넌트)
-    var curr = fiber.return;
-    var depth = 0;
-    while (curr && depth < 12) {
-      msg = getChatMessageFromFiber(curr);
-      if (msg) return msg;
-      curr = curr.return;
-      depth++;
+    // 1. 현재 노드 fiber
+    var p = fiber.memoizedProps;
+    if (p) {
+      if (p.chatMessage) return p.chatMessage;
+      if (p.message && typeof p.message === 'object') return p.message;
     }
 
-    // 3. 자식 방향(child) 폴백 탐색
-    curr = fiber.child;
-    depth = 0;
-    while (curr && depth < 6) {
-      msg = getChatMessageFromFiber(curr);
-      if (msg) return msg;
-      curr = curr.child;
+    // 2. 부모 컴포넌트 방향(return) 탐색 (최대 5단계로 제한하여 성능 보장)
+    var curr = fiber.return;
+    var depth = 0;
+    while (curr && depth < 5) {
+      var cp = curr.memoizedProps;
+      if (cp) {
+        if (cp.chatMessage) return cp.chatMessage;
+        if (cp.message && typeof cp.message === 'object') return cp.message;
+      }
+      curr = curr.return;
       depth++;
     }
 
@@ -240,65 +222,65 @@
 
   function stampChatItem(el) {
     if (!el || el.nodeType !== 1) return;
+    if (el.hasAttribute('data-czp-chat-item')) return;
+
     var msg = findChatMessage(el);
     if (!msg) return;
 
-    if (!el.hasAttribute('data-czp-chat-item')) {
-      el.setAttribute('data-czp-chat-item', '');
-    }
+    el.setAttribute('data-czp-chat-item', '');
     var nick = extractNickname(msg);
-    if (nick != null && !el.hasAttribute('data-czp-nick')) {
+    if (nick != null) {
       el.setAttribute('data-czp-nick', String(nick));
     }
 
     var role = extractRole(msg);
-    if (role && !el.hasAttribute('data-czp-role')) {
+    if (role) {
       el.setAttribute('data-czp-role', String(role).toLowerCase());
     }
 
-    if (isDonation(msg) && !el.hasAttribute('data-czp-donation')) {
+    if (isDonation(msg)) {
       el.setAttribute('data-czp-donation', 'true');
     }
 
     var original = extractOriginalContent(msg);
-    if (original && (!el.hasAttribute('data-czp-original-content') || el.getAttribute('data-czp-original-content') !== original)) {
+    if (original) {
       el.setAttribute('data-czp-original-content', original);
     }
 
     var msgId = msg.messageId || msg.msgId || (msg.time ? msg.time + '_' + (nick || '') : null);
-    if (msgId && !el.hasAttribute('data-czp-msg-id')) {
+    if (msgId) {
       el.setAttribute('data-czp-msg-id', String(msgId));
     }
   }
 
   function processTree(node) {
     if (!node || node.nodeType !== 1) return;
-    stampChatItem(node);
+    if (
+      node.matches &&
+      node.matches('[class*="_item_"], [class*="live_chatting_list_item__"], [class*="chatting_message"]')
+    ) {
+      stampChatItem(node);
+      return;
+    }
     if (node.querySelectorAll) {
-      var children = node.querySelectorAll('[class*="item"], [class*="message"], [role="listitem"], li, div');
+      var children = node.querySelectorAll(
+        '[class*="_item_"], [class*="live_chatting_list_item__"], [class*="chatting_message"]',
+      );
       for (var k = 0; k < children.length; k++) {
         stampChatItem(children[k]);
       }
     }
   }
 
-  // 채팅 영역 안에서 추가되는 노드 및 속성 변경 처리
+  // 채팅 영역 안에서 추가되는 노드만 처리해 비용을 엄격히 제한한다 (childList 전용)
   var observer = new MutationObserver(function (mutations) {
     for (var i = 0; i < mutations.length; i++) {
-      var m = mutations[i];
-      if (m.type === 'childList') {
-        var added = m.addedNodes;
-        for (var j = 0; j < added.length; j++) {
-          var node = added[j];
-          if (node.nodeType !== 1) continue;
-          if (!node.closest || !node.closest(CHAT_ROOT_SELECTOR)) continue;
-          processTree(node);
-        }
-      } else if (m.type === 'attributes') {
-        var target = m.target;
-        if (target && target.nodeType === 1 && target.closest && target.closest(CHAT_ROOT_SELECTOR)) {
-          stampChatItem(target);
-        }
+      var added = mutations[i].addedNodes;
+      for (var j = 0; j < added.length; j++) {
+        var node = added[j];
+        if (node.nodeType !== 1) continue;
+        if (!node.closest || !node.closest(CHAT_ROOT_SELECTOR)) continue;
+        processTree(node);
       }
     }
   });
@@ -307,8 +289,6 @@
     observer.observe(document.documentElement, {
       childList: true,
       subtree: true,
-      attributes: true,
-      attributeFilter: ['class', 'style'],
     });
     // 이미 그려져 있는 채팅도 한 번 처리
     var root = document.querySelector(CHAT_ROOT_SELECTOR);
