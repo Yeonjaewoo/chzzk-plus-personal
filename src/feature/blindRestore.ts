@@ -45,27 +45,38 @@ export const isBlindedText = (text: string | null | undefined): boolean => {
   if (!text) return false;
   const t = text.trim();
   return (
-    t.includes('클린봇') ||
-    t.includes('블라인드') ||
+    t.includes('클린봇이 부적절한') ||
+    t.includes('부적절한 표현을 감지') ||
+    t.includes('부적절한 표현이 감지') ||
+    t.includes('블라인드 처리된') ||
+    t.includes('블라인드 처리되었습니다') ||
+    t.includes('메시지가 블라인드') ||
+    t.includes('운영원칙에 따라 삭제') ||
     t.includes('삭제된 메시지') ||
-    t.includes('부적절한 표현') ||
-    t.includes('가려진 메시지')
+    t.includes('삭제된 채팅') ||
+    t.includes('가려진 메시지') ||
+    t === '블라인드 처리된 메시지입니다.' ||
+    t === '삭제된 메시지입니다.' ||
+    t === '가려진 메시지입니다.'
   );
 };
+
+const EXCLUDED_TAGS =
+  'button, [class*="nickname"], [class*="name"], [class*="badge"], [class*="_dtc6c_"], .blind, [class*="blind"], [class*="cheese"], [class*="amount"], [class*="donation_header"]';
 
 export const findTextElement = (item: HTMLElement): HTMLElement | null => {
   // 1. 명시적 메시지 텍스트 클래스
   const explicit = item.querySelector<HTMLElement>(
     '[class*="live_chatting_message_text__"], [class*="message_text"], [class*="chatting_message_text"], ._text_1s877_1',
   );
-  if (explicit && !explicit.closest('button, [class*="nickname"], [class*="name"], [class*="badge"], [class*="_dtc6c_"]')) {
+  if (explicit && !explicit.closest(EXCLUDED_TAGS)) {
     return explicit;
   }
 
-  // 2. 닉네임, 배지, 버튼 등을 제외한 텍스트 요소 탐색
+  // 2. 닉네임, 배지, 버튼, 치즈/후원정보, 네이버 a11y 숨김태그(.blind) 등을 제외한 텍스트 요소 탐색
   const candidates = item.querySelectorAll<HTMLElement>('[class*="text"], span');
   for (const el of Array.from(candidates)) {
-    if (el.closest('button, [class*="nickname"], [class*="name"], [class*="badge"], [class*="_dtc6c_"]')) {
+    if (el.closest(EXCLUDED_TAGS)) {
       continue;
     }
     // 자식 엘리먼트가 없는 말단(leaf) 텍스트 노드를 우선
@@ -74,9 +85,9 @@ export const findTextElement = (item: HTMLElement): HTMLElement | null => {
     }
   }
 
-  // 3. 자식이 있더라도 비닉네임 요소 중 텍스트가 있는 첫 요소
+  // 3. 자식이 있더라도 제외 태그가 아닌 요소 중 텍스트가 있는 첫 요소
   for (const el of Array.from(candidates)) {
-    if (el.closest('button, [class*="nickname"], [class*="name"], [class*="badge"], [class*="_dtc6c_"]')) {
+    if (el.closest(EXCLUDED_TAGS)) {
       continue;
     }
     if (el.textContent && el.textContent.trim().length > 0) {
@@ -88,18 +99,30 @@ export const findTextElement = (item: HTMLElement): HTMLElement | null => {
 };
 
 export const isBlindItem = (item: HTMLElement): boolean => {
-  if (
-    item.matches(
-      '[class*="is_hidden"], [class*="is_blind"], [class*="hidden"], [class*="blind"], [class*="message_is_hidden"]',
-    ) ||
-    item.querySelector(
-      '[class*="is_hidden"], [class*="is_blind"], [class*="hidden"], [class*="blind"], [class*="message_is_hidden"]',
-    )
-  ) {
+  if (item.hasAttribute('data-czp-blind-applied')) {
+    return false;
+  }
+
+  const textEl = findTextElement(item);
+  const text = textEl?.textContent?.trim();
+
+  // 1. 텍스트가 시스템 블라인드/클린봇/삭제 안내 문구인 경우 확실한 블라인드 대상
+  if (isBlindedText(text)) {
     return true;
   }
-  const textEl = findTextElement(item);
-  return isBlindedText(textEl?.textContent);
+
+  // 2. 텍스트가 정상적인 일반 메시지인 경우, 네이버 a11y 클래스(.blind)나
+  // 치즈 후원 아이콘(<span class="blind">치즈</span>) 등이 자식 요소로 존재하더라도 절대 블라인드로 판정하지 않음 (치즈 후원 오인식 방지)
+  if (text && !isBlindedText(text)) {
+    return false;
+  }
+
+  // 3. 텍스트가 비어있거나 없는 경우에 한해, 치지직 전용 숨김 메시지 클래스 확인
+  const hasHiddenClass =
+    item.matches('[class*="message_is_hidden"], [class*="live_chatting_message_is_hidden"]') ||
+    Boolean(item.querySelector('[class*="message_is_hidden"], [class*="live_chatting_message_is_hidden"]'));
+
+  return hasHiddenClass;
 };
 
 export const extractOriginalText = (item: HTMLElement): string | null => {
@@ -244,6 +267,15 @@ const handleChatMutation = (mutations: MutationRecord[]): void => {
           }
         }
       });
+
+      // 기존 메시지 아이템 내부 자식 노드나 텍스트가 바뀐 경우 (사후 블라인드 감지)
+      const target = mutation.target instanceof HTMLElement ? mutation.target : mutation.target.parentElement;
+      const parentItem = target?.closest<HTMLElement>(
+        `[${DATA_CHAT_ITEM}], [class*="_item_"], [class*="live_chatting_list_item__"], [role="listitem"]`,
+      );
+      if (parentItem && isBlindItem(parentItem) && !parentItem.hasAttribute('data-czp-blind-applied')) {
+        processBlindItem(parentItem);
+      }
     } else if (mutation.type === 'attributes') {
       if (mutation.attributeName === 'class') {
         const target = mutation.target instanceof HTMLElement ? mutation.target : mutation.target.parentElement;
