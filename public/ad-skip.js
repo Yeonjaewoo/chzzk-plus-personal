@@ -45,13 +45,14 @@
     adVideos: 0,
     adSkips: 0,
     baitQueries: 0,
+    chunklistRewrites: 0,
   };
   const MAX_HITS = 80;
 
   /** 재생 정보(playback) 응답을 진단용으로 보관한다. Windows GRID 문제 분석에 쓴다. */
   const CAPTURE_LIMIT = 3;
   const CAPTURE_MAX_BYTES = 300_000;
-  const PLAYBACK_HINTS = [/service\/t/, /live-detail/, /live-status/, /playback/i];
+  const PLAYBACK_HINTS = [/service\/t/, /live-detail/, /live-status/, /live-playback-json-meta/, /playback/i];
   const captured = [];
 
   const PLAYBACK_FIELDS = [
@@ -191,7 +192,10 @@
         label: 'live-detail/live-status 광고·GRID 재작성',
         action: 'rewrite',
         scope: 'both',
-        match: url => url.includes('live-detail') || url.includes('live-status'),
+        match: url =>
+          url.includes('live-detail') ||
+          url.includes('live-status') ||
+          url.includes('live-playback-json-meta'),
         mutate: rewriteLiveDetail,
       },
       {
@@ -328,6 +332,9 @@
       if (isRecord(content)) {
         content.skipPreRollAd = true;
         content.dab = false;
+        if (hasOwn(content, 'tmp') || hasOwn(content, 'playbackJson')) {
+          content.tmp = true;
+        }
       }
       pruneAdSchedule(body);
     }
@@ -488,7 +495,13 @@
     if (Array.isArray(playback.media)) {
       for (const media of playback.media) if (rewriteMedia(media)) changed = true;
     }
-    if (isRecord(playback.live) && rewriteMedia(playback.live)) changed = true;
+    if (isRecord(playback.live)) {
+      if (rewriteMedia(playback.live)) changed = true;
+      if (playback.live.timeMachine !== true) {
+        playback.live.timeMachine = true;
+        changed = true;
+      }
+    }
 
     if (Array.isArray(playback.api)) {
       const filtered = playback.api.filter(entry => {
@@ -582,12 +595,22 @@
       playbackFields.length > 0 ||
       hasOwn(content, 'p2pQuality') ||
       hasOwn(content, 'dab') ||
+      hasOwn(content, 'tmp') ||
       hasOwn(content, 'livePollingStatus') ||
       hasOwn(content, 'livePollingStatusData') ||
       hasOwn(content, 'livePollingStatusJson');
     if (!isLivePayload) return false;
 
     let changed = false;
+    if (hasOwn(content, 'tmp')) {
+      if (content.tmp !== true) {
+        content.tmp = true;
+        changed = true;
+      }
+    } else if (hasOwn(content, 'playbackJson')) {
+      content.tmp = true;
+      changed = true;
+    }
     const hadP2pQuality = hasOwn(content, 'p2pQuality');
     if (removeP2pMetadata(content)) changed = true;
 
@@ -640,6 +663,169 @@
       'livePollingStatusJson' in value
     );
   }
+
+  // ── HLS 청크 누적 (타임머신 재생) ────────────────────────────
+
+  const chunklistStores = new Map();
+  const MAX_CHUNKLIST_STREAMS = 5;
+
+  function isChunklistUrl(url) {
+    if (!state.enabled && !state.gridBypass) return false;
+    if (typeof url !== 'string' || !url) return false;
+    return url.includes('.m3u8') && (url.includes('chunklist') || url.includes('_hls_'));
+  }
+
+  function getStreamKey(url) {
+    if (!url || typeof url !== 'string') return '';
+    try {
+      const pathname = new URL(url, 'https://chzzk.naver.com').pathname;
+      const parts = pathname.split('/').filter(Boolean);
+      return parts.length >= 2 ? parts.slice(-2).join('/') : parts[0] || url;
+    } catch {
+      const clean = url.split('?')[0];
+      const parts = clean.split('/').filter(Boolean);
+      return parts.length >= 2 ? parts.slice(-2).join('/') : clean;
+    }
+  }
+
+  function parseChunklist(text) {
+    const rawLines = text.split(/\r?\n/);
+    let mediaSeq = 0;
+    let firstExtinfIndex = -1;
+
+    for (let i = 0; i < rawLines.length; i++) {
+      const line = rawLines[i].trim();
+      if (line.startsWith('#EXT-X-MEDIA-SEQUENCE:')) {
+        const parsed = parseInt(line.split(':')[1], 10);
+        if (Number.isFinite(parsed)) mediaSeq = parsed;
+      }
+      if (line.startsWith('#EXTINF:') && firstExtinfIndex === -1) {
+        firstExtinfIndex = i;
+      }
+    }
+
+    if (firstExtinfIndex === -1) return null;
+
+    let segStartIndex = firstExtinfIndex;
+    while (
+      segStartIndex > 0 &&
+      (rawLines[segStartIndex - 1].startsWith('#EXT-X-PROGRAM-DATE-TIME:') ||
+        rawLines[segStartIndex - 1].startsWith('#EXT-X-DISCONTINUITY'))
+    ) {
+      segStartIndex--;
+    }
+
+    const headerLines = rawLines.slice(0, segStartIndex);
+    const segments = new Map();
+    let currentSeq = mediaSeq;
+    let currentSegLines = [];
+    let footerLines = [];
+
+    for (let i = segStartIndex; i < rawLines.length; i++) {
+      const line = rawLines[i];
+      const trimmed = line.trim();
+      if (!trimmed) continue;
+
+      if (trimmed.startsWith('#EXT-X-RENDITION-REPORT:') || trimmed.startsWith('#EXT-X-ENDLIST')) {
+        footerLines = rawLines.slice(i);
+        break;
+      }
+
+      currentSegLines.push(line);
+      if (!trimmed.startsWith('#')) {
+        segments.set(currentSeq, currentSegLines);
+        currentSeq++;
+        currentSegLines = [];
+      }
+    }
+
+    return {
+      startSeq: mediaSeq,
+      headerLines: headerLines,
+      segments: segments,
+      footerLines: footerLines,
+    };
+  }
+
+  function accumulateChunklist(text, url) {
+    if (!text || !text.includes('#EXTM3U') || !text.includes('#EXTINF')) return text;
+    if (text.includes('#EXT-X-ENDLIST')) return text;
+
+    const parsed = parseChunklist(text);
+    if (!parsed || parsed.segments.size === 0) return text;
+
+    const key = getStreamKey(url);
+    let store = chunklistStores.get(key);
+
+    if (!store || parsed.startSeq < store.startSeq || parsed.startSeq > store.latestSeq + 300) {
+      if (chunklistStores.size >= MAX_CHUNKLIST_STREAMS) {
+        chunklistStores.delete(chunklistStores.keys().next().value);
+      }
+      store = {
+        startSeq: parsed.startSeq,
+        latestSeq: parsed.startSeq + parsed.segments.size - 1,
+        segments: new Map(parsed.segments),
+      };
+      chunklistStores.set(key, store);
+      return text;
+    }
+
+    for (const [seq, lines] of parsed.segments) {
+      store.segments.set(seq, lines);
+      if (seq > store.latestSeq) store.latestSeq = seq;
+    }
+
+    stats.chunklistRewrites++;
+
+    const rebuiltHeaders = [];
+    for (const hl of parsed.headerLines) {
+      if (hl.trim().startsWith('#EXT-X-MEDIA-SEQUENCE:')) {
+        rebuiltHeaders.push('#EXT-X-MEDIA-SEQUENCE:' + store.startSeq);
+      } else {
+        rebuiltHeaders.push(hl);
+      }
+    }
+
+    const rebuiltSegments = [];
+    for (let seq = store.startSeq; seq <= store.latestSeq; seq++) {
+      const segLines = store.segments.get(seq);
+      if (segLines) {
+        for (const line of segLines) rebuiltSegments.push(line);
+      }
+    }
+
+    const allLines = rebuiltHeaders.concat(rebuiltSegments, parsed.footerLines);
+    return allLines.join('\n');
+  }
+
+  const rewriteM3u8Response = async (response, requestUrl) => {
+    try {
+      if (!response || typeof response.clone !== 'function' || !response.ok) {
+        return response;
+      }
+      const copy = response.clone();
+      const text = await copy.text();
+      if (!text || !text.includes('#EXTM3U') || !text.includes('#EXTINF')) {
+        return response;
+      }
+      const rewritten = accumulateChunklist(text, response.url || requestUrl);
+      if (!rewritten || rewritten === text) return response;
+
+      const headers = new Headers(response.headers);
+      headers.delete('content-length');
+      headers.delete('content-encoding');
+
+      const out = new Response(rewritten, {
+        status: response.status,
+        statusText: response.statusText,
+        headers: headers,
+      });
+      Object.defineProperty(out, 'url', { value: response.url || requestUrl });
+      return out;
+    } catch {
+      return response;
+    }
+  };
 
   // ── fetch 후킹 ─────────────────────────────────────────────────
 
@@ -707,6 +893,11 @@
         const url = extractUrl(args[0]);
         const option = args[1];
         const method = String((option && option.method) || 'GET').toUpperCase();
+
+        if (isChunklistUrl(url)) {
+          return Reflect.apply(target, thisArg, args).then(response => rewriteM3u8Response(response, url));
+        }
+
         const rule = findRule(url, method);
         if (!rule) return Reflect.apply(target, thisArg, args);
 
@@ -770,12 +961,15 @@
     XMLHttpRequest.prototype.send = new Proxy(XMLHttpRequest.prototype.send, {
       apply(target, thisArg, args) {
         const info = meta.get(thisArg);
-        const rule = info ? findRule(info.url, info.method) : null;
-        if (!rule) return Reflect.apply(target, thisArg, args);
+        const url = info ? info.url : '';
+        const method = info ? info.method : 'GET';
+        const isChunklist = isChunklistUrl(url);
+        const rule = isChunklist ? null : (info ? findRule(info.url, info.method) : null);
+        if (!rule && !isChunklist) return Reflect.apply(target, thisArg, args);
 
-        trace(rule.label, info.url);
+        if (rule) trace(rule.label, info.url);
 
-        if (rule.action === 'block') {
+        if (rule && rule.action === 'block') {
           dispatchBlocked(thisArg);
           return undefined;
         }
@@ -783,7 +977,7 @@
         const xhr = thisArg;
         // responseType 이 text/json 계열이 아니면 본문을 해석할 수 없으므로 건너뛴다.
         const type = xhr.responseType;
-        const canRewrite = type === '' || type === 'text' || type === 'json';
+        const canRewrite = type === '' || type === 'text' || (!isChunklist && type === 'json');
         if (!canRewrite) return Reflect.apply(target, thisArg, args);
 
         Object.defineProperty(xhr, 'response', {
@@ -806,6 +1000,17 @@
         xhr.addEventListener('readystatechange', function () {
           if (xhr.readyState !== 4) return;
           try {
+            if (isChunklist) {
+              const raw = nativeResponseText.call(xhr);
+              if (typeof raw === 'string' && raw.includes('#EXTM3U') && raw.includes('#EXTINF')) {
+                const rewritten = accumulateChunklist(raw, info.url);
+                if (rewritten && rewritten !== raw) {
+                  patched.set(xhr, { done: true, json: rewritten, text: rewritten });
+                }
+              }
+              return;
+            }
+
             if (rule.action === 'stub') {
               const stub = stubBody(rule);
               patched.set(xhr, { done: true, json: stub, text: nativeJsonStringify(stub) });
@@ -1332,6 +1537,50 @@ ${on} #vod_rs_banner {
     );
   };
 
+  // ── 키보드 되감기/빨리감기 단축키 ─────────────────────────────
+
+  function isTypingContext(target) {
+    if (!target || !(target instanceof HTMLElement)) return false;
+    if (target.isContentEditable) return true;
+    const tag = target.tagName;
+    if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return true;
+    return Boolean(target.closest('[contenteditable="true"]'));
+  }
+
+  function installKeyboardShortcuts() {
+    if (typeof window === 'undefined' || !window.addEventListener) return;
+    if (window.__czpKeyboardHandler) {
+      window.removeEventListener('keydown', window.__czpKeyboardHandler, true);
+    }
+    const handler = event => {
+      if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey) return;
+      if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
+      if (isTypingContext(event.target)) return;
+
+      const video = document.querySelector('video');
+      if (!video || isAuxiliaryVideo(video)) return;
+
+      const delta = event.key === 'ArrowLeft' ? -5 : 5;
+      try {
+        let minTime = 0;
+        let maxTime = Number.isFinite(video.duration) ? video.duration : Infinity;
+        if (video.seekable && video.seekable.length > 0) {
+          minTime = video.seekable.start(0);
+          maxTime = video.seekable.end(video.seekable.length - 1);
+        }
+        const target = Math.max(minTime, Math.min(maxTime, video.currentTime + delta));
+        if (Number.isFinite(target)) {
+          video.currentTime = target;
+          event.preventDefault();
+        }
+      } catch {
+        /* noop */
+      }
+    };
+    window.__czpKeyboardHandler = handler;
+    window.addEventListener('keydown', handler, true);
+  }
+
   // ── 설정 토글 ─────────────────────────────────────────────────
 
   window.addEventListener('message', event => {
@@ -1367,6 +1616,18 @@ ${on} #vod_rs_banner {
     stats() {
       return { ...stats };
     },
+    getAccumulatedChunkCount(key) {
+      if (key) {
+        const store = chunklistStores.get(key);
+        return store ? store.segments.size : 0;
+      }
+      let total = 0;
+      for (const s of chunklistStores.values()) total += s.segments.size;
+      return total;
+    },
+    clearChunklistStore() {
+      chunklistStores.clear();
+    },
   };
 
   const install = (label, fn) => {
@@ -1387,6 +1648,7 @@ ${on} #vod_rs_banner {
   install('xhr hook', installXhrHook);
   install('ad bait hook', installAdBaitHook);
   install('ad playback mock', installAdPlaybackMock);
+  install('keyboard shortcuts', installKeyboardShortcuts);
   applyRootState();
 
   // ISOLATED world 로더가 이미 설정을 읽었을 수도 있으므로 현재 값을 한 번 요청한다.

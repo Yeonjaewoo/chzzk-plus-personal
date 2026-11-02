@@ -91,6 +91,10 @@ function install(fetchMock: ReturnType<typeof vi.fn>) {
   const w = window as unknown as Record<string, unknown>;
   delete w.__czpAdSkipInstalled;
   delete w.__czpAdSkip;
+  if (typeof w.__czpKeyboardHandler === 'function') {
+    window.removeEventListener('keydown', w.__czpKeyboardHandler as EventListener, true);
+    delete w.__czpKeyboardHandler;
+  }
   w.fetch = fetchMock;
 
   // 이전 테스트에서 설치한 훅을 원래 함수로 되돌린 뒤 새로 설치한다.
@@ -529,6 +533,118 @@ describe('광고 차단 스크립트', () => {
     expect(video.playbackRate).toBe(16);
     expect(currentTime).toBeCloseTo(11.95);
     expect(play).toHaveBeenCalled();
+  });
+
+  it('live-playback-json-meta 응답에 tmp: true 와 timeMachine: true 를 주입한다', async () => {
+    const playback = {
+      meta: { p2p: false },
+      live: { protocol: 'live:', timeMachine: false, path: 'https://nvelop-livecloud.pstatic.net/live/1080p.m3u8' },
+    };
+    fetchMock.mockResolvedValue(
+      jsonResponse({
+        code: 200,
+        content: {
+          tmp: false,
+          playbackJson: JSON.stringify(playback),
+        },
+      }),
+    );
+
+    const response = await window.fetch(
+      'https://api.chzzk.naver.com/service/v1.1/channels/abc/live-playback-json-meta?tm=true',
+    );
+    const body = await (response as unknown as TestResponse).json();
+    expect(body.content.tmp).toBe(true);
+    const rewrittenPb = JSON.parse(body.content.playbackJson);
+    expect(rewrittenPb.live.timeMachine).toBe(true);
+  });
+
+  it('HLS chunklist 응답을 가로채 과거 청크들을 누적하여 m3u8 을 확장한다', async () => {
+    const chunklistUrl =
+      'https://nvelop-livecloud.pstatic.net/live/hdntl=xxx/1080p/abc_hls_chunklist.m3u8?token=123';
+    const cl1 = [
+      '#EXTM3U',
+      '#EXT-X-VERSION:7',
+      '#EXT-X-TARGETDURATION:10',
+      '#EXT-X-MEDIA-SEQUENCE:7600',
+      '#EXT-X-MAP:URI="init.m4s"',
+      '#EXT-X-PROGRAM-DATE-TIME:2026-11-03T00:00:00.000Z',
+      '#EXTINF:2.000,',
+      'seg_7600.m4v',
+      '#EXT-X-PROGRAM-DATE-TIME:2026-11-03T00:00:02.000Z',
+      '#EXTINF:2.000,',
+      'seg_7601.m4v',
+    ].join('\n');
+
+    const cl2 = [
+      '#EXTM3U',
+      '#EXT-X-VERSION:7',
+      '#EXT-X-TARGETDURATION:10',
+      '#EXT-X-MEDIA-SEQUENCE:7601',
+      '#EXT-X-MAP:URI="init.m4s"',
+      '#EXT-X-PROGRAM-DATE-TIME:2026-11-03T00:00:02.000Z',
+      '#EXTINF:2.000,',
+      'seg_7601.m4v',
+      '#EXT-X-PROGRAM-DATE-TIME:2026-11-03T00:00:04.000Z',
+      '#EXTINF:2.000,',
+      'seg_7602.m4v',
+      '#EXT-X-RENDITION-REPORT:URI="../720p/chunklist.m3u8",LAST-MSN=7602,LAST-PART=1',
+    ].join('\n');
+
+    fetchMock.mockResolvedValueOnce(
+      new TestResponse(cl1, { headers: new TestHeaders({ 'content-type': 'application/x-mpegURL' }) }),
+    );
+    const resp1 = await window.fetch(chunklistUrl);
+    const text1 = await (resp1 as unknown as TestResponse).text();
+    expect(text1).toContain('#EXT-X-MEDIA-SEQUENCE:7600');
+    expect(text1).toContain('seg_7600.m4v');
+
+    fetchMock.mockResolvedValueOnce(
+      new TestResponse(cl2, { headers: new TestHeaders({ 'content-type': 'application/x-mpegURL' }) }),
+    );
+    const resp2 = await window.fetch(chunklistUrl);
+    const text2 = await (resp2 as unknown as TestResponse).text();
+
+    expect(text2).toContain('#EXT-X-MEDIA-SEQUENCE:7600');
+    expect(text2).toContain('seg_7600.m4v');
+    expect(text2).toContain('seg_7601.m4v');
+    expect(text2).toContain('seg_7602.m4v');
+    expect(text2).toContain('LAST-MSN=7602');
+  });
+
+  it('ArrowLeft / ArrowRight 키 입력 시 비디오를 5초 전후로 되감기/빨리감기한다', () => {
+    const video = document.createElement('video');
+    document.body.appendChild(video);
+
+    let currentTime = 50;
+    Object.defineProperty(video, 'currentTime', {
+      configurable: true,
+      get: () => currentTime,
+      set: (val: number) => {
+        currentTime = val;
+      },
+    });
+    Object.defineProperty(video, 'duration', { configurable: true, value: 100 });
+    Object.defineProperty(video, 'seekable', {
+      configurable: true,
+      value: {
+        length: 1,
+        start: () => 0,
+        end: () => 100,
+      },
+    });
+
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true }));
+    expect(currentTime).toBe(45);
+
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
+    expect(currentTime).toBe(50);
+
+    const input = document.createElement('input');
+    document.body.appendChild(input);
+    input.focus();
+    input.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true }));
+    expect(currentTime).toBe(50);
   });
 
   it('규칙 목록은 7개다', () => {
