@@ -8,6 +8,7 @@ import { addMainWorldAdSkipContentScript } from '../scripts/mainWorldContentScri
 const source = readFileSync(resolve(process.cwd(), 'public/ad-skip.js'), 'utf8');
 const nativeJsonParse = JSON.parse;
 const nativeGetComputedStyle = window.getComputedStyle.bind(window);
+const nativeDefineProperty = Object.defineProperty;
 
 /** jsdom 에는 fetch/Response/Headers 가 없으므로 테스트용 최소 구현을 쓴다. */
 class TestHeaders {
@@ -99,6 +100,8 @@ function install(fetchMock: ReturnType<typeof vi.fn>) {
 
   // 이전 테스트에서 설치한 훅을 원래 함수로 되돌린 뒤 새로 설치한다.
   JSON.parse = nativeJsonParse;
+  Object.defineProperty = nativeDefineProperty;
+  delete (Object.prototype as unknown as Record<string, unknown>).POLICY_LIVE_EDGE_THRESHOLD_S;
   Object.defineProperty(TestResponse.prototype, 'json', {
     configurable: true,
     writable: true,
@@ -748,9 +751,31 @@ describe('광고 차단 스크립트', () => {
     }
   });
 
-  it('ArrowLeft / ArrowRight 키 입력 시 비디오를 5초 전후로 되감기/빨리감기한다', () => {
+  it('ArrowLeft / ArrowRight 키 입력 시 비디오를 5초 전후로 되감기/빨리감기하고 시크바 UI를 동기화한다', () => {
+    const layout = document.createElement('pzp-pc-layout');
+    document.body.appendChild(layout);
+
     const video = document.createElement('video');
-    document.body.appendChild(video);
+    layout.appendChild(video);
+
+    const slider = document.createElement('div');
+    slider.className = 'pzp-ui-slider';
+    layout.appendChild(slider);
+
+    const thumb = document.createElement('div');
+    thumb.className = 'pzp-ui-slider__handler-wrap';
+    slider.appendChild(thumb);
+
+    const progressPlayed = document.createElement('div');
+    progressPlayed.className = 'pzp-ui-progress__played';
+    const progressDiv = document.createElement('div');
+    progressDiv.className = 'pzp-ui-progress__div';
+    progressPlayed.appendChild(progressDiv);
+    slider.appendChild(progressPlayed);
+
+    const rangeInput = document.createElement('input');
+    rangeInput.className = 'pzp-ui-slider__aria-range';
+    slider.appendChild(rangeInput);
 
     let currentTime = 50;
     Object.defineProperty(video, 'currentTime', {
@@ -770,17 +795,102 @@ describe('광고 차단 스크립트', () => {
       },
     });
 
+    let timeupdateFired = false;
+    let seekingFired = false;
+    video.addEventListener('timeupdate', () => {
+      timeupdateFired = true;
+    });
+    video.addEventListener('seeking', () => {
+      seekingFired = true;
+    });
+
     window.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true }));
     expect(currentTime).toBe(45);
+    expect(timeupdateFired).toBe(true);
+    expect(seekingFired).toBe(true);
+    expect(slider.style.getPropertyValue('--pzp-ui-slider__handle-p')).toBe('0.4500');
+    expect(thumb.style.left).toBe('45.00%');
+    expect(progressDiv.style.getPropertyValue('--pzp-ui-progress__scale')).toBe('0.4500');
+    expect(rangeInput.value).toBe('45');
 
     window.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
     expect(currentTime).toBe(50);
+    expect(slider.style.getPropertyValue('--pzp-ui-slider__handle-p')).toBe('0.5000');
+    expect(thumb.style.left).toBe('50.00%');
 
     const input = document.createElement('input');
     document.body.appendChild(input);
     input.focus();
     input.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true }));
     expect(currentTime).toBe(50);
+  });
+
+  it('라이브 타임머신 임계값을 2초로 보정하고 onLive 및 refinedCurrentTime 게터를 되감기 상태와 동기화한다', () => {
+    // 1. POLICY_LIVE_EDGE_THRESHOLD_S override check
+    const probe = {} as Record<string, unknown>;
+    probe.POLICY_LIVE_EDGE_THRESHOLD_S = 20;
+    expect(probe.POLICY_LIVE_EDGE_THRESHOLD_S).toBe(2);
+
+    // 2. Component prototype getter wrapping check
+    class MockProgressSlider {
+      currentTime = 99.5;
+      duration = 100;
+      seekable = [0, 100];
+      $store = {
+        state: { currentTime: 99.5, duration: 100, seekable: [0, 100] },
+        getters: { onLive: true },
+      };
+      _dragging = false;
+      sliderThumbPosition = 0;
+    }
+
+    Object.defineProperty(MockProgressSlider.prototype, 'onLive', {
+      configurable: true,
+      get(this: MockProgressSlider) {
+        return this.$store.getters.onLive;
+      },
+    });
+
+    Object.defineProperty(MockProgressSlider.prototype, 'refinedCurrentTime', {
+      configurable: true,
+      get(this: MockProgressSlider) {
+        return this._dragging ? this.sliderThumbPosition : this.onLive ? this.duration : this.currentTime;
+      },
+    });
+
+    const instance = new MockProgressSlider();
+
+    // Live edge: currentTime 99.5s, seekable.end 100s (diff 0.5s <= 1.5s)
+    expect(instance.onLive).toBe(true);
+    expect(instance.refinedCurrentTime).toBe(100);
+
+    // Rewound: currentTime 94.5s (diff 5.5s > 1.5s)
+    instance.currentTime = 94.5;
+    instance.$store.state.currentTime = 94.5;
+    expect(instance.onLive).toBe(false);
+    expect(instance.refinedCurrentTime).toBe(94.5);
+
+    // Dragging: should preserve dragging position
+    instance._dragging = true;
+    instance.sliderThumbPosition = 30;
+    expect(instance.refinedCurrentTime).toBe(30);
+  });
+
+  it('live-detail 및 status API 페이로드에 timeMachineActive = true를 자동 주입한다', async () => {
+    fetchMock.mockResolvedValue(
+      jsonResponse({
+        content: {
+          liveTitle: '테스트 방송',
+          status: 'OPEN',
+          timeMachineActive: false,
+        },
+      }),
+    );
+
+    const response = await window.fetch('https://api.chzzk.naver.com/service/v2/channels/abc/live-detail');
+    const body = await (response as unknown as TestResponse).json();
+
+    expect(body.content.timeMachineActive).toBe(true);
   });
 
   it('규칙 목록은 7개다', () => {

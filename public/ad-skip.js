@@ -598,10 +598,21 @@
       hasOwn(content, 'tmp') ||
       hasOwn(content, 'livePollingStatus') ||
       hasOwn(content, 'livePollingStatusData') ||
-      hasOwn(content, 'livePollingStatusJson');
+      hasOwn(content, 'livePollingStatusJson') ||
+      hasOwn(content, 'timeMachineActive') ||
+      (hasOwn(content, 'status') && hasOwn(content, 'liveTitle'));
     if (!isLivePayload) return false;
 
     let changed = false;
+    if (hasOwn(content, 'timeMachineActive')) {
+      if (content.timeMachineActive !== true) {
+        content.timeMachineActive = true;
+        changed = true;
+      }
+    } else if (hasOwn(content, 'status') && hasOwn(content, 'liveTitle')) {
+      content.timeMachineActive = true;
+      changed = true;
+    }
     if (hasOwn(content, 'tmp')) {
       if (content.tmp !== true) {
         content.tmp = true;
@@ -1549,7 +1560,7 @@ ${on} #vod_rs_banner {
     );
   };
 
-  // ── 키보드 되감기/빨리감기 단축키 ─────────────────────────────
+  // ── 키보드 되감기/빨리감기 단축키 및 시크바 동기화 ──────────
 
   function isTypingContext(target) {
     if (!target || !(target instanceof HTMLElement)) return false;
@@ -1557,6 +1568,119 @@ ${on} #vod_rs_banner {
     const tag = target.tagName;
     if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return true;
     return Boolean(target.closest('[contenteditable="true"]'));
+  }
+
+  function installLiveTimeMachineSliderSync() {
+    try {
+      let policyThreshold = 2;
+      Object.defineProperty(Object.prototype, 'POLICY_LIVE_EDGE_THRESHOLD_S', {
+        get() {
+          return policyThreshold;
+        },
+        set(_) {
+          /* 2초로 고정하여 5초 이상 되감기 시 onLive가 false로 전환되도록 보장 */
+        },
+        configurable: true,
+      });
+    } catch {
+      /* noop */
+    }
+
+    try {
+      const origDefineProperty = Object.defineProperty;
+      Object.defineProperty = function (target, prop, descriptor) {
+        if (prop === 'onLive' && descriptor && typeof descriptor.get === 'function') {
+          const origGet = descriptor.get;
+          descriptor.get = function () {
+            const isLive = origGet.call(this);
+            if (!isLive) return false;
+            const current =
+              typeof this.currentTime === 'number'
+                ? this.currentTime
+                : (this.$store && this.$store.state && typeof this.$store.state.currentTime === 'number'
+                    ? this.$store.state.currentTime
+                    : NaN);
+            const seekable = this.seekable || (this.$store && this.$store.state && this.$store.state.seekable);
+            const max =
+              Array.isArray(seekable) && Number.isFinite(seekable[1])
+                ? seekable[1]
+                : Number.isFinite(this.duration)
+                  ? this.duration
+                  : NaN;
+            if (Number.isFinite(current) && Number.isFinite(max) && max - current > 1.5) {
+              return false;
+            }
+            return true;
+          };
+        }
+        if (prop === 'refinedCurrentTime' && descriptor && typeof descriptor.get === 'function') {
+          const origGet = descriptor.get;
+          descriptor.get = function () {
+            if (this._dragging) return origGet.call(this);
+            const current =
+              typeof this.currentTime === 'number'
+                ? this.currentTime
+                : (this.$store && this.$store.state && typeof this.$store.state.currentTime === 'number'
+                    ? this.$store.state.currentTime
+                    : NaN);
+            const seekable = this.seekable || (this.$store && this.$store.state && this.$store.state.seekable);
+            const max =
+              Array.isArray(seekable) && Number.isFinite(seekable[1])
+                ? seekable[1]
+                : Number.isFinite(this.duration)
+                  ? this.duration
+                  : NaN;
+            if (Number.isFinite(current) && Number.isFinite(max) && max - current > 1.5) {
+              return current;
+            }
+            return origGet.call(this);
+          };
+        }
+        return origDefineProperty.call(this, target, prop, descriptor);
+      };
+    } catch {
+      /* noop */
+    }
+  }
+
+  function syncPlayerSliderUi(video, targetTime, minTime, maxTime) {
+    try {
+      const layout = video.closest('pzp-pc-layout') || document.querySelector('pzp-pc-layout') || document;
+      const range = maxTime - minTime;
+      if (range <= 0 || !Number.isFinite(range)) return;
+
+      const ratio = Math.max(0, Math.min(1, (targetTime - minTime) / range));
+      const ratioStr = ratio.toFixed(4);
+      const percentStr = (ratio * 100).toFixed(2) + '%';
+
+      // 1. 슬라이더 루트 컴포넌트 CSS 핸들 위치 변수 동기화
+      const sliders = layout.querySelectorAll('.pzp-ui-slider, pzp-progress-slider, ui-slider');
+      for (let i = 0; i < sliders.length; i++) {
+        sliders[i].style.setProperty('--pzp-ui-slider__handle-p', ratioStr);
+      }
+
+      // 2. 슬라이더 핸들(Thumb) 위치 동기화
+      const thumbs = layout.querySelectorAll('.pzp-ui-slider__handler-wrap');
+      for (let i = 0; i < thumbs.length; i++) {
+        thumbs[i].style.left = percentStr;
+      }
+
+      // 3. 진행된 게이지(Played Bar) 스케일 동기화
+      const playedDivs = layout.querySelectorAll(
+        '.pzp-ui-progress__played .pzp-ui-progress__div, .pzp-ui-progress__played',
+      );
+      for (let i = 0; i < playedDivs.length; i++) {
+        playedDivs[i].style.setProperty('--pzp-ui-progress__scale', ratioStr);
+      }
+
+      // 4. 스크린리더용 Range Input 동기화
+      const rangeInputs = layout.querySelectorAll('input.pzp-ui-slider__aria-range');
+      for (let i = 0; i < rangeInputs.length; i++) {
+        rangeInputs[i].value = String(targetTime);
+      }
+    } catch {
+      /* noop */
+    }
   }
 
   function installKeyboardShortcuts() {
@@ -1584,6 +1708,17 @@ ${on} #vod_rs_banner {
         if (Number.isFinite(target)) {
           video.currentTime = target;
           event.preventDefault();
+
+          // 플레이어 Vuex 스토어 및 리스너에 동기 즉시 전달
+          try {
+            video.dispatchEvent(new Event('timeupdate'));
+            video.dispatchEvent(new Event('seeking'));
+          } catch {
+            /* noop */
+          }
+
+          // 슬라이더 UI (핸들, 진행바, CSS 변수) 즉시 동기화
+          syncPlayerSliderUi(video, target, minTime, maxTime);
         }
       } catch {
         /* noop */
@@ -1660,6 +1795,7 @@ ${on} #vod_rs_banner {
   install('xhr hook', installXhrHook);
   install('ad bait hook', installAdBaitHook);
   install('ad playback mock', installAdPlaybackMock);
+  install('live time machine slider sync', installLiveTimeMachineSliderSync);
   install('keyboard shortcuts', installKeyboardShortcuts);
   applyRootState();
 
