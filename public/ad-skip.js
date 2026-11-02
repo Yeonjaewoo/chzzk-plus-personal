@@ -672,7 +672,7 @@
   function isChunklistUrl(url) {
     if (!state.enabled && !state.gridBypass) return false;
     if (typeof url !== 'string' || !url) return false;
-    return url.includes('.m3u8') && (url.includes('chunklist') || url.includes('_hls_'));
+    return url.includes('.m3u8') && url.includes('chunklist');
   }
 
   function getStreamKey(url) {
@@ -692,6 +692,7 @@
     const rawLines = text.split(/\r?\n/);
     let mediaSeq = 0;
     let firstExtinfIndex = -1;
+    let lastUriIndex = -1;
 
     for (let i = 0; i < rawLines.length; i++) {
       const line = rawLines[i].trim();
@@ -702,34 +703,33 @@
       if (line.startsWith('#EXTINF:') && firstExtinfIndex === -1) {
         firstExtinfIndex = i;
       }
+      if (line && !line.startsWith('#')) {
+        lastUriIndex = i;
+      }
     }
 
-    if (firstExtinfIndex === -1) return null;
+    if (firstExtinfIndex === -1 || lastUriIndex === -1 || lastUriIndex < firstExtinfIndex) return null;
 
     let segStartIndex = firstExtinfIndex;
     while (
       segStartIndex > 0 &&
       (rawLines[segStartIndex - 1].startsWith('#EXT-X-PROGRAM-DATE-TIME:') ||
-        rawLines[segStartIndex - 1].startsWith('#EXT-X-DISCONTINUITY'))
+        rawLines[segStartIndex - 1].startsWith('#EXT-X-DISCONTINUITY') ||
+        rawLines[segStartIndex - 1].startsWith('#EXT-X-PART:'))
     ) {
       segStartIndex--;
     }
 
     const headerLines = rawLines.slice(0, segStartIndex);
+    const footerLines = rawLines.slice(lastUriIndex + 1);
     const segments = new Map();
     let currentSeq = mediaSeq;
     let currentSegLines = [];
-    let footerLines = [];
 
-    for (let i = segStartIndex; i < rawLines.length; i++) {
+    for (let i = segStartIndex; i <= lastUriIndex; i++) {
       const line = rawLines[i];
       const trimmed = line.trim();
       if (!trimmed) continue;
-
-      if (trimmed.startsWith('#EXT-X-RENDITION-REPORT:') || trimmed.startsWith('#EXT-X-ENDLIST')) {
-        footerLines = rawLines.slice(i);
-        break;
-      }
 
       currentSegLines.push(line);
       if (!trimmed.startsWith('#')) {
@@ -980,10 +980,55 @@
         const canRewrite = type === '' || type === 'text' || (!isChunklist && type === 'json');
         if (!canRewrite) return Reflect.apply(target, thisArg, args);
 
+        const ensurePatched = xhrInstance => {
+          let entry = patched.get(xhrInstance);
+          if (entry && entry.done) return entry;
+          if (xhrInstance.readyState !== 4) return null;
+
+          try {
+            if (isChunklist) {
+              const raw = nativeResponseText.call(xhrInstance);
+              if (typeof raw === 'string' && raw.includes('#EXTM3U') && raw.includes('#EXTINF')) {
+                const rewritten = accumulateChunklist(raw, info.url);
+                entry = { done: true, json: rewritten, text: rewritten };
+                patched.set(xhrInstance, entry);
+                return entry;
+              }
+              return null;
+            }
+
+            if (rule && rule.action === 'stub') {
+              const stub = stubBody(rule);
+              entry = { done: true, json: stub, text: nativeJsonStringify(stub) };
+              patched.set(xhrInstance, entry);
+              stats.networkRewrites++;
+              return entry;
+            }
+
+            const contentType =
+              typeof xhrInstance.getResponseHeader === 'function' ? xhrInstance.getResponseHeader('content-type') : '';
+            if (contentType && !/json|text\/plain/i.test(contentType)) return null;
+
+            const raw = xhrInstance.responseType === 'json' ? nativeResponse.call(xhrInstance) : nativeResponseText.call(xhrInstance);
+            const parsed = typeof raw === 'string' ? safeJson(raw) : raw;
+            if (!parsed || typeof parsed !== 'object') return null;
+            capture(info.url, parsed);
+
+            const next = rule && rule.mutate ? rule.mutate(parsed) : parsed;
+            if (!next || typeof next !== 'object') return null;
+            entry = { done: true, json: next, text: nativeJsonStringify(next) };
+            patched.set(xhrInstance, entry);
+            stats.networkRewrites++;
+            return entry;
+          } catch {
+            return null;
+          }
+        };
+
         Object.defineProperty(xhr, 'response', {
           configurable: true,
           get() {
-            const entry = patched.get(this);
+            const entry = ensurePatched(this);
             if (!entry || !entry.done) return nativeResponse.call(this);
             return this.responseType === 'json' ? entry.json : entry.text;
           },
@@ -991,48 +1036,15 @@
         Object.defineProperty(xhr, 'responseText', {
           configurable: true,
           get() {
-            const entry = patched.get(this);
+            const entry = ensurePatched(this);
             if (!entry || !entry.done) return nativeResponseText.call(this);
             return entry.text;
           },
         });
 
         xhr.addEventListener('readystatechange', function () {
-          if (xhr.readyState !== 4) return;
-          try {
-            if (isChunklist) {
-              const raw = nativeResponseText.call(xhr);
-              if (typeof raw === 'string' && raw.includes('#EXTM3U') && raw.includes('#EXTINF')) {
-                const rewritten = accumulateChunklist(raw, info.url);
-                if (rewritten && rewritten !== raw) {
-                  patched.set(xhr, { done: true, json: rewritten, text: rewritten });
-                }
-              }
-              return;
-            }
-
-            if (rule.action === 'stub') {
-              const stub = stubBody(rule);
-              patched.set(xhr, { done: true, json: stub, text: nativeJsonStringify(stub) });
-              stats.networkRewrites++;
-              return;
-            }
-
-            const contentType =
-              typeof xhr.getResponseHeader === 'function' ? xhr.getResponseHeader('content-type') : '';
-            if (contentType && !/json|text\/plain/i.test(contentType)) return;
-
-            const raw = type === 'json' ? nativeResponse.call(xhr) : nativeResponseText.call(xhr);
-            const parsed = typeof raw === 'string' ? safeJson(raw) : raw;
-            if (!parsed || typeof parsed !== 'object') return;
-            capture(info.url, parsed);
-
-            const next = rule.mutate ? rule.mutate(parsed) : parsed;
-            if (!next || typeof next !== 'object') return;
-            patched.set(xhr, { done: true, json: next, text: nativeJsonStringify(next) });
-            stats.networkRewrites++;
-          } catch {
-            /* 해석 실패 시 원본 응답 유지 */
+          if (xhr.readyState === 4) {
+            ensurePatched(xhr);
           }
         });
 

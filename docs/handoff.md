@@ -10,7 +10,7 @@
 
 - **프로젝트**: 치지직 플러스(`cheese-plus`) 개인 포크 (**비배포·개인용**)
 - **저장소**: `https://github.com/Yeonjaewoo/chzzk-plus-personal` (private)
-- **기준/현재 버전**: 업스트림 v2.0.8 → **현재 v2.9.14** (라이브 타임머신 되감기 M3U8 누적 및 방향키 탐색 구현)
+- **기준/현재 버전**: 업스트림 v2.0.8 → **현재 v2.9.15** (라이브 타임머신 XHR 동기 누적 및 LL-HLS 파싱 결함 수정)
 - **외부 참조**: `reference/` 폴더에 "올인원 리뉴얼(치즈 종합 도구 1.0.0)" 빌드 코드 보관 중 (.gitignore)
 
 ---
@@ -72,7 +72,8 @@
 | **v2.9.11** | `3eb927a` | 미사용 클린봇 Fiber 추출 및 JSON 파싱 코드 전면 제거, 순수 DOM 텍스트 백업 기반 매니저 블라인드 복구로 단순화 및 경량화 |
 | **v2.9.12** | `f744d6a` | 팔로잉 채널 호버 미리보기 3대 편의성 개선: 방송 카테고리 뱃지 노출, 뷰포트 하단/우측 짤림 방지 클램핑, 19금 방송 세션 쿠키 연동 및 전용 UI 배지/안내 |
 | **v2.9.13** | - | 블라인드 채팅 원문 복구 치즈 후원(치트 후원) 오인식 결함 수정: 네이버 a11y 숨김 클래스(.blind) 오탐지 제거 및 텍스트 검증 강화 |
-| **v2.9.14** | - | 라이브 타임머신(되감기) 구현: `live-playback-json-meta` 권한 플래그 조작(`tmp: true`, `timeMachine: true`), M3U8 chunklist 실시간 청크 누적 및 재작성, 좌우 방향키(`ArrowLeft`/`ArrowRight`) 5초 탐색 지원 |
+| **v2.9.14** | `4fc8ebe` | 라이브 타임머신(되감기) 구현: `live-playback-json-meta` 권한 플래그 조작(`tmp: true`, `timeMachine: true`), M3U8 chunklist 실시간 청크 누적 및 재작성, 좌우 방향키(`ArrowLeft`/`ArrowRight`) 5초 탐색 지원 |
+| **v2.9.15** | - | 타임머신 M3U8 동기 누적 및 LL-HLS 결함 수정: XHR `responseText`/`response` 게터 내 동기 패치 보장(Hls.js 리스너 역전 완치), LL-HLS 미완료 `EXT-X-PART` 및 `PRELOAD-HINT` 보존, 마스터 플레이리스트 오탐지 방지 |
 
 ---
 

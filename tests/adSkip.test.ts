@@ -612,6 +612,142 @@ describe('광고 차단 스크립트', () => {
     expect(text2).toContain('LAST-MSN=7602');
   });
 
+  it('LL-HLS chunklist 에서 EXT-X-PART 및 PRELOAD-HINT 를 보존하며 누적한다', async () => {
+    const chunklistUrl =
+      'https://ex-nlive-streaming.navercdn.com/chzzk/lip2_kr/1080p/live_chunklist.m3u8';
+    const cl1 = [
+      '#EXTM3U',
+      '#EXT-X-VERSION:10',
+      '#EXT-X-TARGETDURATION:10',
+      '#EXT-X-SERVER-CONTROL:CAN-BLOCK-RELOAD=YES,PART-HOLD-BACK=3.051000',
+      '#EXT-X-PART-INF:PART-TARGET=1.017000',
+      '#EXT-X-MEDIA-SEQUENCE:100',
+      '#EXT-X-MAP:URI="1080p_init.m4s"',
+      '#EXT-X-PROGRAM-DATE-TIME:2026-11-03T00:00:00.000Z',
+      '#EXT-X-PART:DURATION=1.000,URI="part_100_0.m4v"',
+      '#EXTINF:2.000,',
+      'seg_100.m4v',
+      '#EXT-X-PRELOAD-HINT:TYPE=PART,URI="part_101_0.m4v"',
+      '#EXT-X-RENDITION-REPORT:URI="../720p/chunklist.m3u8",LAST-MSN=101,LAST-PART=0',
+    ].join('\n');
+
+    const cl2 = [
+      '#EXTM3U',
+      '#EXT-X-VERSION:10',
+      '#EXT-X-TARGETDURATION:10',
+      '#EXT-X-SERVER-CONTROL:CAN-BLOCK-RELOAD=YES,PART-HOLD-BACK=3.051000',
+      '#EXT-X-PART-INF:PART-TARGET=1.017000',
+      '#EXT-X-MEDIA-SEQUENCE:101',
+      '#EXT-X-MAP:URI="1080p_init.m4s"',
+      '#EXT-X-PROGRAM-DATE-TIME:2026-11-03T00:00:02.000Z',
+      '#EXT-X-PART:DURATION=1.000,URI="part_101_0.m4v"',
+      '#EXTINF:2.000,',
+      'seg_101.m4v',
+      '#EXT-X-PRELOAD-HINT:TYPE=PART,URI="part_102_0.m4v"',
+      '#EXT-X-RENDITION-REPORT:URI="../720p/chunklist.m3u8",LAST-MSN=102,LAST-PART=0',
+    ].join('\n');
+
+    fetchMock.mockResolvedValueOnce(
+      new TestResponse(cl1, { headers: new TestHeaders({ 'content-type': 'application/x-mpegURL' }) }),
+    );
+    const resp1 = await window.fetch(chunklistUrl);
+    const text1 = await (resp1 as unknown as TestResponse).text();
+    expect(text1).toContain('#EXT-X-PRELOAD-HINT:TYPE=PART,URI="part_101_0.m4v"');
+
+    fetchMock.mockResolvedValueOnce(
+      new TestResponse(cl2, { headers: new TestHeaders({ 'content-type': 'application/x-mpegURL' }) }),
+    );
+    const resp2 = await window.fetch(chunklistUrl);
+    const text2 = await (resp2 as unknown as TestResponse).text();
+
+    expect(text2).toContain('#EXT-X-MEDIA-SEQUENCE:100');
+    expect(text2).toContain('seg_100.m4v');
+    expect(text2).toContain('seg_101.m4v');
+    expect(text2).toContain('#EXT-X-PRELOAD-HINT:TYPE=PART,URI="part_102_0.m4v"');
+    expect(text2).toContain('LAST-MSN=102');
+  });
+
+  it('HLS.js 가 XMLHttpRequest onreadystatechange 로 chunklist 를 읽을 때 동기적으로 누적된 응답을 반환한다', () => {
+    class FakeXhr extends EventTarget {
+      readyState = 0;
+      responseType = 'text';
+      private _responseText = '';
+      onreadystatechange: (() => void) | null = null;
+      open() {
+        this.readyState = 1;
+      }
+      send() {
+        this.readyState = 4;
+        if (this.onreadystatechange) this.onreadystatechange();
+        this.dispatchEvent(new Event('readystatechange'));
+      }
+      getResponseHeader() {
+        return 'application/x-mpegURL';
+      }
+      get responseText() {
+        return this._responseText;
+      }
+      setResponseText(val: string) {
+        this._responseText = val;
+      }
+    }
+    Object.defineProperty(FakeXhr.prototype, 'response', {
+      configurable: true,
+      get(this: FakeXhr) {
+        return this.responseText;
+      },
+    });
+
+    const w = window as unknown as Record<string, unknown>;
+    const originalXhr = w.XMLHttpRequest;
+    w.XMLHttpRequest = FakeXhr;
+
+    try {
+      install(fetchMock);
+      const chunklistUrl =
+        'https://ex-nlive-streaming.navercdn.com/chzzk/lip2_kr/1080p/xhr_chunklist.m3u8';
+      const cl1 = [
+        '#EXTM3U',
+        '#EXT-X-VERSION:7',
+        '#EXT-X-MEDIA-SEQUENCE:500',
+        '#EXTINF:2.000,',
+        'xhr_500.m4v',
+      ].join('\n');
+      const cl2 = [
+        '#EXTM3U',
+        '#EXT-X-VERSION:7',
+        '#EXT-X-MEDIA-SEQUENCE:501',
+        '#EXTINF:2.000,',
+        'xhr_501.m4v',
+      ].join('\n');
+
+      let receivedText1 = '';
+      const xhr1 = new (w.XMLHttpRequest as typeof FakeXhr)();
+      xhr1.setResponseText(cl1);
+      xhr1.onreadystatechange = () => {
+        if (xhr1.readyState === 4) receivedText1 = xhr1.responseText;
+      };
+      xhr1.open('GET', chunklistUrl);
+      xhr1.send();
+      expect(receivedText1).toContain('xhr_500.m4v');
+
+      let receivedText2 = '';
+      const xhr2 = new (w.XMLHttpRequest as typeof FakeXhr)();
+      xhr2.setResponseText(cl2);
+      xhr2.onreadystatechange = () => {
+        if (xhr2.readyState === 4) receivedText2 = xhr2.responseText;
+      };
+      xhr2.open('GET', chunklistUrl);
+      xhr2.send();
+
+      expect(receivedText2).toContain('#EXT-X-MEDIA-SEQUENCE:500');
+      expect(receivedText2).toContain('xhr_500.m4v');
+      expect(receivedText2).toContain('xhr_501.m4v');
+    } finally {
+      w.XMLHttpRequest = originalXhr;
+    }
+  });
+
   it('ArrowLeft / ArrowRight 키 입력 시 비디오를 5초 전후로 되감기/빨리감기한다', () => {
     const video = document.createElement('video');
     document.body.appendChild(video);
