@@ -24,7 +24,56 @@ export interface LiveDetail {
   title: string;
   thumbnail: string;
   openDate: string | null;
+  category: string;
+  adult: boolean;
 }
+
+export interface PreviewPosition {
+  left: number;
+  top: number;
+}
+
+export interface RectLike {
+  top: number;
+  bottom: number;
+  left: number;
+  right: number;
+}
+
+/**
+ * 올인원 스타일: 사이드바 호버 앵커 위치를 기준으로 미리보기 팝업이
+ * 화면 밖(하단/우측 등)으로 짤리지 않도록 뷰포트 내 안전 영역으로 보정한다.
+ */
+export const calculatePreviewPosition = (
+  anchorRect: RectLike,
+  previewWidth = 440,
+  previewHeight = 340,
+  viewportWidth: number = typeof window !== 'undefined' ? window.innerWidth : 1920,
+  viewportHeight: number = typeof window !== 'undefined' ? window.innerHeight : 1080,
+  padding = 12
+): PreviewPosition => {
+  // 가로 (X축) 위치: 기본 앵커 우측 + 8px
+  let left = anchorRect.right + 8;
+  if (left + previewWidth > viewportWidth - padding) {
+    const leftCandidate = anchorRect.left - previewWidth - 8;
+    if (leftCandidate >= padding) {
+      left = leftCandidate;
+    } else {
+      left = Math.max(padding, viewportWidth - previewWidth - padding);
+    }
+  }
+
+  // 세로 (Y축) 위치: 기본 앵커 상단과 일치
+  let top = anchorRect.top;
+  if (top + previewHeight > viewportHeight - padding) {
+    top = Math.max(padding, viewportHeight - previewHeight - padding);
+  }
+  if (top < padding) {
+    top = padding;
+  }
+
+  return { left: Math.round(left), top: Math.round(top) };
+};
 
 /**
  * 치지직 API의 openDate 문자열("YYYY-MM-DD HH:mm:ss", KST/UTC+9)을 Date 객체로 파싱한다.
@@ -52,15 +101,19 @@ export const formatUptime = (startDate: Date, now: number = Date.now()): string 
   return `${pad(hours)}:${pad(minutes)}:${pad(seconds)}`;
 };
 
-// 한 번의 live-detail 요청으로 HLS 주소 / 방송 제목 / 썸네일 / 시작시각을 함께 가져온다.
+// 한 번의 live-detail 요청으로 HLS 주소 / 방송 제목 / 썸네일 / 시작시각 / 카테고리 / 성인방송 여부를 함께 가져온다.
 export const getLiveDetail = async (channelId: string): Promise<LiveDetail> => {
   try {
-    const res = await fetch(`https://api.chzzk.naver.com/service/v2/channels/${channelId}/live-detail`);
-    if (!res.ok) return { hlsUrl: null, title: '', thumbnail: '', openDate: null };
+    const res = await fetch(`https://api.chzzk.naver.com/service/v2/channels/${channelId}/live-detail`, {
+      credentials: 'include',
+    });
+    if (!res.ok) return { hlsUrl: null, title: '', thumbnail: '', openDate: null, category: '', adult: false };
 
     const data = await res.json();
     const title: string = data?.content?.liveTitle ?? '';
     const openDate: string | null = data?.content?.openDate ?? null;
+    const category: string = data?.content?.liveCategoryValue || data?.content?.liveCategory || '';
+    const adult: boolean = Boolean(data?.content?.adult);
 
     // liveImageUrl 은 {type} 자리표시자를 해상도로 치환해야 한다.
     const liveImageUrl: string | undefined = data?.content?.liveImageUrl;
@@ -72,15 +125,17 @@ export const getLiveDetail = async (channelId: string): Promise<LiveDetail> => {
       const playback: ChzzkPlayback = JSON.parse(playbackJson);
       hlsUrl = pickBestHlsPath(playback?.media);
     }
-    return { hlsUrl, title, thumbnail, openDate };
+    return { hlsUrl, title, thumbnail, openDate, category, adult };
   } catch {
-    return { hlsUrl: null, title: '', thumbnail: '', openDate: null };
+    return { hlsUrl: null, title: '', thumbnail: '', openDate: null, category: '', adult: false };
   }
 };
 
 export const getHlsUrl = async (channelId: string): Promise<string | null> => {
   try {
-    const res = await fetch(`https://api.chzzk.naver.com/service/v2/channels/${channelId}/live-detail`);
+    const res = await fetch(`https://api.chzzk.naver.com/service/v2/channels/${channelId}/live-detail`, {
+      credentials: 'include',
+    });
     if (!res.ok) return null;
 
     const data = await res.json();

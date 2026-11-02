@@ -1,5 +1,11 @@
 import { describe, expect, it, vi } from 'vitest';
-import { formatUptime, getHlsUrl, getLiveDetail, parseChzzkOpenDate } from '../src/utils/stream';
+import {
+  calculatePreviewPosition,
+  formatUptime,
+  getHlsUrl,
+  getLiveDetail,
+  parseChzzkOpenDate,
+} from '../src/utils/stream';
 
 describe('stream utils (uptime and date parsing)', () => {
   it('치지직 openDate("YYYY-MM-DD HH:mm:ss")를 KST 기준 Date로 정확히 파싱한다', () => {
@@ -81,5 +87,82 @@ describe('stream utils (uptime and date parsing)', () => {
     const hlsUrl = await getHlsUrl('test-channel');
     expect(hlsUrl).toBe('https://cdn.example.com/normal-fallback.m3u8');
     fetchMock.mockRestore();
+  });
+
+  it('live-detail 요청 시 credentials: include를 전달하고 category 및 adult 속성을 파싱한다', async () => {
+    const mockDetail = {
+      content: {
+        liveTitle: '19금 방송 테스트',
+        liveImageUrl: 'https://example.com/thumb_{type}.jpg',
+        openDate: '2026-10-31 06:00:00',
+        liveCategoryValue: '리그 오브 레전드',
+        adult: true,
+        livePlaybackJson: JSON.stringify({
+          media: [{ mediaId: 'HLS', protocol: 'HLS', path: 'https://cdn.example.com/adult.m3u8' }],
+        }),
+      },
+    };
+
+    const fetchMock = vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce({
+      ok: true,
+      json: async () => mockDetail,
+    } as unknown as Response);
+
+    const detail = await getLiveDetail('adult-channel');
+    expect(fetchMock).toHaveBeenCalledWith(
+      'https://api.chzzk.naver.com/service/v2/channels/adult-channel/live-detail',
+      { credentials: 'include' }
+    );
+    expect(detail.category).toBe('리그 오브 레전드');
+    expect(detail.adult).toBe(true);
+    expect(detail.hlsUrl).toBe('https://cdn.example.com/adult.m3u8');
+    fetchMock.mockRestore();
+  });
+
+  it('liveCategoryValue가 없는 경우 liveCategory 속성으로 안전하게 폴백한다', async () => {
+    const mockDetail = {
+      content: {
+        liveCategory: 'talk',
+      },
+    };
+
+    const fetchMock = vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce({
+      ok: true,
+      json: async () => mockDetail,
+    } as unknown as Response);
+
+    const detail = await getLiveDetail('talk-channel');
+    expect(detail.category).toBe('talk');
+    expect(detail.adult).toBe(false);
+    fetchMock.mockRestore();
+  });
+});
+
+describe('calculatePreviewPosition (올인원 뷰포트 짤림 방지 위치 보정)', () => {
+  it('뷰포트 하단을 벗어날 경우 하단 여백(12px)을 남기고 위로 끌어올린다', () => {
+    // 뷰포트 높이 800, 프리뷰 높이 340, 앵커 상단 650 (미보정 시 650 + 340 = 990으로 하단 190px 잘림)
+    const anchorRect = { top: 650, bottom: 690, left: 0, right: 200 };
+    const pos = calculatePreviewPosition(anchorRect, 440, 340, 1920, 800, 12);
+
+    expect(pos.left).toBe(208); // 200 + 8
+    // top + 340 = 800 - 12 = 788 -> top = 448
+    expect(pos.top).toBe(448);
+    expect(pos.top + 340).toBe(788);
+  });
+
+  it('앵커가 상단 경계보다 위에 있거나 여백 미만일 경우 최소 패딩(12px)으로 클램핑한다', () => {
+    const anchorRect = { top: -20, bottom: 20, left: 0, right: 200 };
+    const pos = calculatePreviewPosition(anchorRect, 440, 340, 1920, 800, 12);
+    expect(pos.top).toBe(12);
+  });
+
+  it('오른쪽 화면 밖으로 넘칠 경우 앵커 좌측으로 반전 배치한다', () => {
+    // 뷰포트 너비 1000, 앵커 right 800 (800 + 8 + 440 = 1248 > 1000)
+    const anchorRect = { top: 100, bottom: 140, left: 600, right: 800 };
+    const pos = calculatePreviewPosition(anchorRect, 440, 340, 1000, 800, 12);
+
+    // 앵커 좌측 배치: 600 - 440 - 8 = 152
+    expect(pos.left).toBe(152);
+    expect(pos.top).toBe(100);
   });
 });

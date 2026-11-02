@@ -74,6 +74,63 @@
   font-weight: 700;
 }
 
+.czp-preview-adult-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 4px;
+  height: 14px;
+  min-width: 14px;
+  border-radius: 3px;
+  background: #ff334b;
+  color: #fff;
+  font-size: 10px;
+  font-weight: 800;
+  line-height: 1;
+  letter-spacing: -0.2px;
+}
+
+/* 19금 방송 안내 오버레이 (성인 인증 미완료 시) */
+.czp-preview-adult-overlay {
+  position: absolute;
+  inset: 0;
+  background: rgba(15, 16, 18, 0.85);
+  backdrop-filter: blur(6px);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  z-index: 2;
+  pointer-events: none;
+}
+
+.czp-preview-adult-overlay-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: #ff334b;
+  color: #fff;
+  font-size: 13px;
+  font-weight: 800;
+  line-height: 1;
+  margin-bottom: 2px;
+}
+
+.czp-preview-adult-overlay-text {
+  color: #fff;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.czp-preview-adult-overlay-sub {
+  color: #9ea0a6;
+  font-size: 11px;
+}
+
 /* ── 1-2. 우상단: 이동 및 핀 액션 버튼 ───────────────────────── */
 .czp-preview-top-actions {
   position: absolute;
@@ -211,9 +268,41 @@
   word-break: break-word;
 }
 
-/* 제목 바로 아래 위치하는 업타임 행 */
+/* 제목 바로 아래 위치하는 메타 정보 행 (카테고리 + 업타임) */
+.czp-preview-meta-row {
+  margin-top: 8px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+/* 방송 카테고리 태그 */
+.czp-preview-category {
+  display: inline-flex;
+  align-items: center;
+  max-width: 180px;
+  padding: 3px 8px;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 4px;
+  color: #d1d5db;
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 1.2;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  user-select: text;
+}
+
+.czp-preview-category:hover {
+  background: rgba(255, 255, 255, 0.12);
+  color: #ffffff;
+}
+
+/* 제목/메타 행 내부의 업타임 */
 .czp-preview-uptime-row {
-  margin-top: 7px;
   display: inline-flex;
   align-items: center;
   gap: 5px;

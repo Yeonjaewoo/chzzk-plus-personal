@@ -1,9 +1,14 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import Hls from 'hls.js';
 
 import { logWarning } from '../../../utils/log';
 import { getChannelIDByUrl } from '../../../utils/channel';
-import { formatUptime, getLiveDetail, parseChzzkOpenDate } from '../../../utils/stream';
+import {
+  calculatePreviewPosition,
+  formatUptime,
+  getLiveDetail,
+  parseChzzkOpenDate,
+} from '../../../utils/stream';
 import { SIDEBAR } from '../../../constants/class';
 import { PREVIEW_VOLUME } from '../../../constants/storage';
 
@@ -28,12 +33,17 @@ export default function Preview() {
   const volumeRef = useRef(0);
   const lastNonZero = useRef(0.5);
   const pinnedRef = useRef(false);
+  const currentAnchorRef = useRef<HTMLElement | null>(null);
+  const isMovedRef = useRef<boolean>(false);
 
   const [channelId, setChannelId] = useState<string>('');
   const [visible, setVisible] = useState<boolean>(false);
   const [volume, setVolume] = useState<number>(0);
   const [pinned, setPinned] = useState<boolean>(false);
   const [title, setTitle] = useState<string>('');
+  const [category, setCategory] = useState<string>('');
+  const [adult, setAdult] = useState<boolean>(false);
+  const [hasHlsUrl, setHasHlsUrl] = useState<boolean>(false);
   const [startDate, setStartDate] = useState<Date | null>(null);
   const [uptime, setUptime] = useState<string>('');
 
@@ -98,9 +108,14 @@ export default function Preview() {
     hideTimer.current = window.setTimeout(() => {
       setVisible(false);
       setTitle('');
+      setCategory('');
+      setAdult(false);
+      setHasHlsUrl(false);
       setChannelId('');
       setStartDate(null);
       setUptime('');
+      currentAnchorRef.current = null;
+      isMovedRef.current = false;
     }, 100);
   }, [cancelHide]);
 
@@ -116,6 +131,7 @@ export default function Preview() {
   // 헤더 또는 하단 바 드래그로 프리뷰를 화면 어디로든 이동
   const startMove = (e: React.MouseEvent) => {
     e.preventDefault();
+    isMovedRef.current = true;
     const container = containerRef.current;
     if (!container) return;
     const rect = container.getBoundingClientRect();
@@ -154,6 +170,8 @@ export default function Preview() {
       const detail = await getLiveDetail(channelId);
       // API 로 가져온 실제 방송 제목으로 하단 갱신
       if (detail.title) setTitle(detail.title);
+      setCategory(detail.category || '');
+      setAdult(Boolean(detail.adult));
       // 방송 시작 시간 파싱 및 업타임 설정
       if (detail.openDate) {
         const parsed = parseChzzkOpenDate(detail.openDate);
@@ -167,6 +185,7 @@ export default function Preview() {
       if (detail.thumbnail) video.poster = detail.thumbnail;
 
       const hlsUrl = detail.hlsUrl;
+      setHasHlsUrl(Boolean(hlsUrl));
       if (!hlsUrl || !videoRef.current) return;
 
       if (hlsRef.current) {
@@ -219,6 +238,36 @@ export default function Preview() {
     };
   }, [channelId, visible]);
 
+  const applyPosition = useCallback((anchor: HTMLElement) => {
+    const container = containerRef.current;
+    if (!container) return;
+    const rect = anchor.getBoundingClientRect();
+    const { left, top } = calculatePreviewPosition(
+      rect,
+      container.offsetWidth || 440,
+      container.offsetHeight || 340
+    );
+    container.style.left = `${left}px`;
+    container.style.top = `${top}px`;
+  }, []);
+
+  // visible, title, category, uptime 등 내용 변경 시 DOM 실측 크기를 반영하여 뷰포트 하단 짤림 방지
+  useLayoutEffect(() => {
+    if (!visible || !currentAnchorRef.current || isMovedRef.current) return;
+    applyPosition(currentAnchorRef.current);
+  }, [visible, title, category, uptime, applyPosition]);
+
+  // 창 크기 변경 시에도 화면 밖으로 밀려나지 않도록 안전 영역 재계산
+  useEffect(() => {
+    if (!visible) return;
+    const onResize = () => {
+      if (!currentAnchorRef.current || isMovedRef.current) return;
+      applyPosition(currentAnchorRef.current);
+    };
+    window.addEventListener('resize', onResize);
+    return () => window.removeEventListener('resize', onResize);
+  }, [visible, applyPosition]);
+
   /* ── 사이드바 교체에도 유지되도록 document 에 이벤트 위임 ── */
   useEffect(() => {
     const navHoverListener = (event: Event) => {
@@ -244,11 +293,9 @@ export default function Preview() {
 
         // 핀/이동 중이어도 다른 채널 호버 시에는 원래 위치(링크 옆)로 되돌리고 채널을 전환한다.
         cancelHide();
-        const rect = anchor.getBoundingClientRect();
-        if (containerRef.current) {
-          containerRef.current.style.left = 8 + rect.right + 'px';
-          containerRef.current.style.top = rect.top + 'px';
-        }
+        currentAnchorRef.current = anchor;
+        isMovedRef.current = false;
+        applyPosition(anchor);
 
         setChannelId(channelID);
         setVisible(true);
@@ -275,7 +322,7 @@ export default function Preview() {
       document.removeEventListener('mouseout', onSidebarLeave);
       cancelHide();
     };
-  }, [cancelHide, scheduleHide]);
+  }, [applyPosition, cancelHide, scheduleHide]);
 
   return (
     <div
@@ -289,11 +336,21 @@ export default function Preview() {
       <div className="czp-preview-media">
         <video ref={videoRef} className="czp-preview-video" muted playsInline autoPlay disablePictureInPicture />
 
-        {/* 좌상단: LIVE 뱃지 */}
+        {/* 좌상단: LIVE 뱃지 & 19금 뱃지 */}
         <div className="czp-preview-badge-group">
           <span className="czp-preview-live-dot" aria-hidden="true" />
           <span className="czp-preview-live-tag">LIVE</span>
+          {adult ? <span className="czp-preview-adult-badge" title="연령 제한 방송">19</span> : null}
         </div>
+
+        {/* 연령 제한 방송인데 성인 인증 미완료 등으로 스트림을 불러오지 못한 경우 안내 */}
+        {adult && !hasHlsUrl ? (
+          <div className="czp-preview-adult-overlay">
+            <span className="czp-preview-adult-overlay-icon">19</span>
+            <span className="czp-preview-adult-overlay-text">연령 제한 방송입니다</span>
+            <span className="czp-preview-adult-overlay-sub">성인 인증이 완료된 계정으로 시청할 수 있습니다</span>
+          </div>
+        ) : null}
 
         {/* 우상단: 드래그 이동 핸들 & 핀 고정 버튼 */}
         <div className="czp-preview-top-actions">
@@ -380,28 +437,37 @@ export default function Preview() {
         </div>
       </div>
 
-      {/* 2. 하단 정보 영역: 제목이 영상 밑으로 배치되며, 제목 아래 업타임 표시 (드래그 이동 지원) */}
+      {/* 2. 하단 정보 영역: 제목이 영상 밑으로 배치되며, 제목 아래 카테고리 및 업타임 표시 (드래그 이동 지원) */}
       <div className="czp-preview-footer" onMouseDown={startMove}>
         <div className="czp-preview-title" title={title}>
           {title || '방송 제목 정보 없음'}
         </div>
-        {uptime ? (
-          <div className="czp-preview-uptime-row">
-            <svg
-              className="czp-preview-uptime-icon"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              aria-hidden="true"
-            >
-              <circle cx="12" cy="12" r="10" />
-              <polyline points="12 6 12 12 16 14" />
-            </svg>
-            <span className="czp-preview-uptime-label">방송 시간</span>
-            <span className="czp-preview-uptime">{uptime}</span>
+        {category || uptime ? (
+          <div className="czp-preview-meta-row">
+            {category ? (
+              <span className="czp-preview-category" title={category}>
+                {category}
+              </span>
+            ) : null}
+            {uptime ? (
+              <div className="czp-preview-uptime-row">
+                <svg
+                  className="czp-preview-uptime-icon"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  aria-hidden="true"
+                >
+                  <circle cx="12" cy="12" r="10" />
+                  <polyline points="12 6 12 12 16 14" />
+                </svg>
+                <span className="czp-preview-uptime-label">방송 시간</span>
+                <span className="czp-preview-uptime">{uptime}</span>
+              </div>
+            ) : null}
           </div>
         ) : null}
       </div>

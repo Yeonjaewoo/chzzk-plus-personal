@@ -8,7 +8,14 @@ vi.mock('../src/utils/stream', async importOriginal => {
   const actual = await importOriginal<typeof import('../src/utils/stream')>();
   return {
     ...actual,
-    getLiveDetail: vi.fn(async () => ({ hlsUrl: null, title: '', thumbnail: '', openDate: null })),
+    getLiveDetail: vi.fn(async () => ({
+      hlsUrl: null,
+      title: '',
+      thumbnail: '',
+      openDate: null,
+      category: '',
+      adult: false,
+    })),
   };
 });
 
@@ -203,5 +210,71 @@ describe('sidebar preview', () => {
     });
 
     expect(uptimeEl!.textContent).toBe('00:30:05');
+  });
+
+  it('renders category badge in footer meta row when category is provided', async () => {
+    vi.mocked(getLiveDetail).mockResolvedValueOnce({
+      hlsUrl: null,
+      title: '카테고리 테스트 방송',
+      thumbnail: '',
+      openDate: null,
+      category: '발로란트',
+      adult: false,
+    });
+
+    const sidebar = document.querySelector('#sidebar')!;
+    await mouse(sidebar.querySelector('span')!, 'mouseover');
+
+    const categoryEl = document.querySelector<HTMLSpanElement>('.czp-preview-footer .czp-preview-category');
+    expect(categoryEl).not.toBeNull();
+    expect(categoryEl!.textContent).toBe('발로란트');
+    expect(categoryEl!.title).toBe('발로란트');
+  });
+
+  it('renders 19+ badge and adult overlay when stream is age-restricted and stream is unavailable', async () => {
+    vi.mocked(getLiveDetail).mockResolvedValueOnce({
+      hlsUrl: null,
+      title: '연령 제한 방송',
+      thumbnail: 'https://example.com/thumb.jpg',
+      openDate: null,
+      category: '토크',
+      adult: true,
+    });
+
+    const sidebar = document.querySelector('#sidebar')!;
+    await mouse(sidebar.querySelector('span')!, 'mouseover');
+
+    // 좌상단 19금 빨간 뱃지 확인
+    const adultBadge = document.querySelector<HTMLSpanElement>('.czp-preview-badge-group .czp-preview-adult-badge');
+    expect(adultBadge).not.toBeNull();
+    expect(adultBadge!.textContent).toBe('19');
+
+    // 스트림이 없을 때 안내 오버레이 확인
+    const adultOverlay = document.querySelector<HTMLDivElement>('.czp-preview-media .czp-preview-adult-overlay');
+    expect(adultOverlay).not.toBeNull();
+    expect(adultOverlay!.textContent).toContain('연령 제한 방송입니다');
+  });
+
+  it('positions preview element clamped inside viewport bounds on hover', async () => {
+    const link = document.querySelector<HTMLAnchorElement>('#sidebar li:first-child a')!;
+    vi.spyOn(link, 'getBoundingClientRect').mockReturnValue({
+      top: 650,
+      bottom: 690,
+      left: 0,
+      right: 200,
+      width: 200,
+      height: 40,
+      x: 0,
+      y: 650,
+      toJSON: () => {},
+    });
+
+    await mouse(link.querySelector('span')!, 'mouseover');
+
+    const p = preview();
+    expect(p.style.display).toBe('block');
+    // window.innerHeight (jsdom 기본 768) - 340 (기본높이) - 12 (패딩) = 416
+    expect(parseInt(p.style.top, 10)).toBeLessThanOrEqual(window.innerHeight - 340);
+    expect(parseInt(p.style.left, 10)).toBe(208); // 200 + 8
   });
 });
