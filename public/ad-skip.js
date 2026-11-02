@@ -1653,30 +1653,67 @@ ${on} #vod_rs_banner {
       const ratioStr = ratio.toFixed(4);
       const percentStr = (ratio * 100).toFixed(2) + '%';
 
+      // 볼륨바 등 무관한 슬라이더 요소를 엄격히 제외
+      const isVolumeElement = el => {
+        if (!el || typeof el.closest !== 'function') return false;
+        if (
+          el.closest(
+            '.pzp-pc__volume-slider, .pzp-pc-volume-slider, [class*="volume-slider"], .pzp-pc__volume-control, .pzp-pc-volume-control, [class*="volume-control"], [class*="volume"]',
+          )
+        ) {
+          return true;
+        }
+        if (
+          el.classList &&
+          (el.classList.contains('pzp-ui-slider--volume') || el.classList.contains('pzp-pc__volume-slider'))
+        ) {
+          return true;
+        }
+        const aria = el.getAttribute ? el.getAttribute('aria-label') : null;
+        if (aria && (aria.includes('볼륨') || aria.includes('음량'))) {
+          return true;
+        }
+        return false;
+      };
+
+      // 1. 프로그레스 슬라이더 컨테이너 탐색 (볼륨바 등 타 슬라이더 제외)
+      const progressContainer = layout.querySelector(
+        '.pzp-pc__progress-slider, .pzp-pc-progress-slider, pzp-pc-progress-slider, pzp-progress-slider, .pzp-progress-slider, [class*="progress-slider"]',
+      );
+      const searchRoot = progressContainer || layout;
+
       // 1. 슬라이더 루트 컴포넌트 CSS 핸들 위치 변수 동기화
-      const sliders = layout.querySelectorAll('.pzp-ui-slider, pzp-progress-slider, ui-slider');
+      const sliders = searchRoot.querySelectorAll('.pzp-ui-slider, pzp-progress-slider, ui-slider');
       for (let i = 0; i < sliders.length; i++) {
-        sliders[i].style.setProperty('--pzp-ui-slider__handle-p', ratioStr);
+        if (!isVolumeElement(sliders[i])) {
+          sliders[i].style.setProperty('--pzp-ui-slider__handle-p', ratioStr);
+        }
       }
 
       // 2. 슬라이더 핸들(Thumb) 위치 동기화
-      const thumbs = layout.querySelectorAll('.pzp-ui-slider__handler-wrap');
+      const thumbs = searchRoot.querySelectorAll('.pzp-ui-slider__handler-wrap');
       for (let i = 0; i < thumbs.length; i++) {
-        thumbs[i].style.left = percentStr;
+        if (!isVolumeElement(thumbs[i])) {
+          thumbs[i].style.left = percentStr;
+        }
       }
 
       // 3. 진행된 게이지(Played Bar) 스케일 동기화
-      const playedDivs = layout.querySelectorAll(
+      const playedDivs = searchRoot.querySelectorAll(
         '.pzp-ui-progress__played .pzp-ui-progress__div, .pzp-ui-progress__played',
       );
       for (let i = 0; i < playedDivs.length; i++) {
-        playedDivs[i].style.setProperty('--pzp-ui-progress__scale', ratioStr);
+        if (!isVolumeElement(playedDivs[i])) {
+          playedDivs[i].style.setProperty('--pzp-ui-progress__scale', ratioStr);
+        }
       }
 
       // 4. 스크린리더용 Range Input 동기화
-      const rangeInputs = layout.querySelectorAll('input.pzp-ui-slider__aria-range');
+      const rangeInputs = searchRoot.querySelectorAll('input.pzp-ui-slider__aria-range');
       for (let i = 0; i < rangeInputs.length; i++) {
-        rangeInputs[i].value = String(targetTime);
+        if (!isVolumeElement(rangeInputs[i])) {
+          rangeInputs[i].value = String(targetTime);
+        }
       }
     } catch {
       /* noop */
@@ -1708,6 +1745,12 @@ ${on} #vod_rs_banner {
         if (Number.isFinite(target)) {
           video.currentTime = target;
           event.preventDefault();
+          if (typeof event.stopPropagation === 'function') {
+            event.stopPropagation();
+          }
+          if (typeof event.stopImmediatePropagation === 'function') {
+            event.stopImmediatePropagation();
+          }
 
           // 플레이어 Vuex 스토어 및 리스너에 동기 즉시 전달
           try {

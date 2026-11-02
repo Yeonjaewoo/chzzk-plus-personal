@@ -10,7 +10,7 @@
 
 - **프로젝트**: 치지직 플러스(`cheese-plus`) 개인 포크 (**비배포·개인용**)
 - **저장소**: `https://github.com/Yeonjaewoo/chzzk-plus-personal` (private)
-- **기준/현재 버전**: 업스트림 v2.0.8 → **현재 v2.9.16** (라이브 타임머신 방향키 시크바 UI 동기화 및 20초 임계값 고정 결함 수정)
+- **기준/현재 버전**: 업스트림 v2.0.8 → **현재 v2.9.17** (타임머신 방향키 5초 단일 이동 및 볼륨바 오조작 결함 수정)
 - **외부 참조**: `reference/` 폴더에 "올인원 리뉴얼(치즈 종합 도구 1.0.0)" 빌드 코드 보관 중 (.gitignore)
 
 ---
@@ -74,7 +74,8 @@
 | **v2.9.13** | - | 블라인드 채팅 원문 복구 치즈 후원(치트 후원) 오인식 결함 수정: 네이버 a11y 숨김 클래스(.blind) 오탐지 제거 및 텍스트 검증 강화 |
 | **v2.9.14** | `4fc8ebe` | 라이브 타임머신(되감기) 구현: `live-playback-json-meta` 권한 플래그 조작(`tmp: true`, `timeMachine: true`), M3U8 chunklist 실시간 청크 누적 및 재작성, 좌우 방향키(`ArrowLeft`/`ArrowRight`) 5초 탐색 지원 |
 | **v2.9.15** | `2151148` | 타임머신 M3U8 동기 누적 및 LL-HLS 결함 수정: XHR `responseText`/`response` 게터 내 동기 패치 보장(Hls.js 리스너 역전 완치), LL-HLS 미완료 `EXT-X-PART` 및 `PRELOAD-HINT` 보존, 마스터 플레이리스트 오탐지 방지 |
-| **v2.9.16** | - | 타임머신 방향키 시크바 동기화 결함 완치: 20초 임계값(`POLICY_LIVE_EDGE_THRESHOLD_S`) 2초 단축 보정, `onLive`/`refinedCurrentTime` 게터 래핑으로 되감기 위치 보존, 방향키 입력 즉시 슬라이더 CSS/DOM 인라인 동기화 및 `timeupdate`/`seeking` 이벤트 전달, `live-detail` `timeMachineActive` 자동 주입 |
+| **v2.9.16** | `3af57cc` | 타임머신 방향키 시크바 동기화 결함 완치: 20초 임계값(`POLICY_LIVE_EDGE_THRESHOLD_S`) 2초 단축 보정, `onLive`/`refinedCurrentTime` 게터 래핑으로 되감기 위치 보존, 방향키 입력 즉시 슬라이더 CSS/DOM 인라인 동기화 및 `timeupdate`/`seeking` 이벤트 전달, `live-detail` `timeMachineActive` 자동 주입 |
+| **v2.9.17** | - | 타임머신 방향키 5초 단일 이동 및 볼륨바 오조작 결함 수정: `public/ad-skip.js` 내 키보드 이벤트 전파 차단(`stopPropagation`/`stopImmediatePropagation`)으로 치지직 기본 단축키 중복 호출(-10초 점프) 방지, 시크바 UI 동기화 대상을 프로그레스바 컨테이너로 엄격 한정하고 볼륨 조절바(`.pzp-pc__volume-slider`, `pzp-ui-slider--volume`) 오조작 원천 방지 |
 
 ---
 

@@ -751,31 +751,60 @@ describe('광고 차단 스크립트', () => {
     }
   });
 
-  it('ArrowLeft / ArrowRight 키 입력 시 비디오를 5초 전후로 되감기/빨리감기하고 시크바 UI를 동기화한다', () => {
+  it('ArrowLeft / ArrowRight 키 입력 시 비디오를 5초 전후로 되감기/빨리감기하고 시크바 UI만 동기화하며 볼륨바는 건드리지 않는다', () => {
     const layout = document.createElement('pzp-pc-layout');
     document.body.appendChild(layout);
 
     const video = document.createElement('video');
     layout.appendChild(video);
 
-    const slider = document.createElement('div');
-    slider.className = 'pzp-ui-slider';
-    layout.appendChild(slider);
+    // 1. 프로그레스 슬라이더 컨테이너 및 엘리먼트
+    const progressContainer = document.createElement('div');
+    progressContainer.className = 'pzp-pc__progress-slider';
+    layout.appendChild(progressContainer);
 
-    const thumb = document.createElement('div');
-    thumb.className = 'pzp-ui-slider__handler-wrap';
-    slider.appendChild(thumb);
+    const progressSlider = document.createElement('div');
+    progressSlider.className = 'pzp-ui-slider';
+    progressContainer.appendChild(progressSlider);
+
+    const progressThumb = document.createElement('div');
+    progressThumb.className = 'pzp-ui-slider__handler-wrap';
+    progressSlider.appendChild(progressThumb);
 
     const progressPlayed = document.createElement('div');
     progressPlayed.className = 'pzp-ui-progress__played';
     const progressDiv = document.createElement('div');
     progressDiv.className = 'pzp-ui-progress__div';
     progressPlayed.appendChild(progressDiv);
-    slider.appendChild(progressPlayed);
+    progressSlider.appendChild(progressPlayed);
 
-    const rangeInput = document.createElement('input');
-    rangeInput.className = 'pzp-ui-slider__aria-range';
-    slider.appendChild(rangeInput);
+    const progressRangeInput = document.createElement('input');
+    progressRangeInput.className = 'pzp-ui-slider__aria-range';
+    progressSlider.appendChild(progressRangeInput);
+
+    // 2. 볼륨 조절바 슬라이더 컨테이너 및 엘리먼트 (동일한 pzp-ui-slider 클래스 구조)
+    const volumeControl = document.createElement('div');
+    volumeControl.className = 'pzp-pc__volume-control';
+    layout.appendChild(volumeControl);
+
+    const volumeSliderContainer = document.createElement('div');
+    volumeSliderContainer.className = 'pzp-pc__volume-slider';
+    volumeControl.appendChild(volumeSliderContainer);
+
+    const volumeSlider = document.createElement('div');
+    volumeSlider.className = 'pzp-ui-slider pzp-ui-slider--volume';
+    volumeSlider.style.setProperty('--pzp-ui-slider__handle-p', '0.7500');
+    volumeSliderContainer.appendChild(volumeSlider);
+
+    const volumeThumb = document.createElement('div');
+    volumeThumb.className = 'pzp-ui-slider__handler-wrap';
+    volumeThumb.style.left = '75.00%';
+    volumeSlider.appendChild(volumeThumb);
+
+    const volumeRangeInput = document.createElement('input');
+    volumeRangeInput.className = 'pzp-ui-slider__aria-range';
+    volumeRangeInput.value = '75';
+    volumeSlider.appendChild(volumeRangeInput);
 
     let currentTime = 50;
     Object.defineProperty(video, 'currentTime', {
@@ -804,20 +833,41 @@ describe('광고 차단 스크립트', () => {
       seekingFired = true;
     });
 
+    // 치지직 자체 플레이어의 중복 리스너 모의 (이벤트 전파 차단 시 호출되지 않아야 함)
+    let downstreamListenerCalled = false;
+    layout.addEventListener('keydown', () => {
+      downstreamListenerCalled = true;
+      currentTime -= 5; // 중복 호출 시 -10초 결함 유발
+    });
+
+    // 왼쪽 방향키: 정확히 5초 뒤로 이동 + 프로그레스 슬라이더만 동기화 + 볼륨바 보존 + 전파 차단
     window.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true }));
     expect(currentTime).toBe(45);
+    expect(downstreamListenerCalled).toBe(false);
     expect(timeupdateFired).toBe(true);
     expect(seekingFired).toBe(true);
-    expect(slider.style.getPropertyValue('--pzp-ui-slider__handle-p')).toBe('0.4500');
-    expect(thumb.style.left).toBe('45.00%');
-    expect(progressDiv.style.getPropertyValue('--pzp-ui-progress__scale')).toBe('0.4500');
-    expect(rangeInput.value).toBe('45');
 
+    // 프로그레스바 동기화 확인
+    expect(progressSlider.style.getPropertyValue('--pzp-ui-slider__handle-p')).toBe('0.4500');
+    expect(progressThumb.style.left).toBe('45.00%');
+    expect(progressDiv.style.getPropertyValue('--pzp-ui-progress__scale')).toBe('0.4500');
+    expect(progressRangeInput.value).toBe('45');
+
+    // 볼륨 조절바는 전혀 영향받지 않고 기존 75% 유지 확인
+    expect(volumeThumb.style.left).toBe('75.00%');
+    expect(volumeSlider.style.getPropertyValue('--pzp-ui-slider__handle-p')).toBe('0.7500');
+    expect(volumeRangeInput.value).toBe('75');
+
+    // 오른쪽 방향키: 정확히 5초 앞으로 이동 + 볼륨바 보존
     window.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
     expect(currentTime).toBe(50);
-    expect(slider.style.getPropertyValue('--pzp-ui-slider__handle-p')).toBe('0.5000');
-    expect(thumb.style.left).toBe('50.00%');
+    expect(downstreamListenerCalled).toBe(false);
+    expect(progressSlider.style.getPropertyValue('--pzp-ui-slider__handle-p')).toBe('0.5000');
+    expect(progressThumb.style.left).toBe('50.00%');
+    expect(volumeThumb.style.left).toBe('75.00%');
+    expect(volumeSlider.style.getPropertyValue('--pzp-ui-slider__handle-p')).toBe('0.7500');
 
+    // 입력 폼에 포커스된 경우 동작하지 않음
     const input = document.createElement('input');
     document.body.appendChild(input);
     input.focus();
