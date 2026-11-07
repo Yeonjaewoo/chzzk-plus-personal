@@ -69,7 +69,11 @@ const OptionCheckbox = ({ label, checked, disabled = false, onChange }: OptionCh
   </label>
 );
 
-const LayoutCleanupSettings = () => {
+export interface LayoutCleanupSettingsProps {
+  embedded?: boolean;
+}
+
+const LayoutCleanupSettings = ({ embedded = false }: LayoutCleanupSettingsProps) => {
   const [wordFilterEnabled, setWordFilterEnabled] = useState(false);
   const [defaultKeywords, setDefaultKeywords] = useState<LayoutDefaultKeyword[]>([...LAYOUT_DEFAULT_KEYWORDS]);
   const [customKeywords, setCustomKeywords] = useState<string[]>([]);
@@ -182,10 +186,8 @@ const LayoutCleanupSettings = () => {
 
   const menuAtLimit = hiddenMenus.length >= LAYOUT_MAX_HIDDEN_MENUS;
 
-  return (
-    <div className="setting-group" id="section-cleanup">
-      <h2 className="setting-label">화면 정리</h2>
-      <div className="menus">
+  const content = (
+    <div className="menus">
         <ToggleRow
           id={LAYOUT_WORD_FILTER_ENABLE}
           title="사이드바 단어 필터"
@@ -336,6 +338,16 @@ const LayoutCleanupSettings = () => {
           onChange={() => toggleBoolean(NOTICE_ICON_ENABLE, noticeIconEnabled, setNoticeIconEnabled)}
         />
       </div>
+  );
+
+  if (embedded) {
+    return content;
+  }
+
+  return (
+    <div className="setting-group" id="section-cleanup">
+      <h2 className="setting-label">화면 정리</h2>
+      {content}
     </div>
   );
 };

@@ -16,6 +16,31 @@ interface SettingsNavProps {
 }
 
 const NAV_ICONS: Record<string, ReactNode> = {
+  'section-player': (
+    <>
+      <rect x="3" y="5" width="18" height="14" rx="3" />
+      <path d="m10 9 5 3-5 3z" />
+    </>
+  ),
+  'section-screen': (
+    <>
+      <rect x="3" y="4" width="18" height="16" rx="3" />
+      <path d="M9 4v16" />
+      <path d="M14 9h4M14 14h4" />
+    </>
+  ),
+  'section-chat': (
+    <>
+      <path d="M4 5h16v11H9l-5 4z" />
+      <path d="M8 9h8M8 12h5" />
+    </>
+  ),
+  'section-system': (
+    <>
+      <path d="M12 3 4.5 6v5.5c0 4.4 3.1 7.8 7.5 9.5 4.4-1.7 7.5-5.1 7.5-9.5V6z" />
+      <path d="m9 12 2 2 4-4" />
+    </>
+  ),
   'section-sidebar': (
     <>
       <rect x="3" y="4" width="18" height="16" rx="3" />
@@ -34,23 +59,11 @@ const NAV_ICONS: Record<string, ReactNode> = {
       <path d="M5 20a7 7 0 0 1 14 0" />
     </>
   ),
-  'section-player': (
-    <>
-      <rect x="3" y="5" width="18" height="14" rx="3" />
-      <path d="m10 9 5 3-5 3z" />
-    </>
-  ),
   'section-live': (
     <>
       <circle cx="12" cy="12" r="2" />
       <path d="M7.5 7.5a6.4 6.4 0 0 0 0 9M16.5 7.5a6.4 6.4 0 0 1 0 9" />
       <path d="M4.8 4.8a10 10 0 0 0 0 14.4M19.2 4.8a10 10 0 0 1 0 14.4" />
-    </>
-  ),
-  'section-chat': (
-    <>
-      <path d="M4 5h16v11H9l-5 4z" />
-      <path d="M8 9h8M8 12h5" />
     </>
   ),
   'section-ads': (
