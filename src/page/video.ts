@@ -51,22 +51,6 @@ export const editVideoPage = () => {
     return;
   }
 
-  // if (!document.getElementById("chzzk-plus-video-helper")) {
-  //   // Feat: Helper 추가 (즐겨찾기, 녹화, 캡처) =========================================================
-  //   const $videoTitle = document.querySelector(
-  //     ".video_information_vod_data__rK6z-"
-  //   );
-  //   if ($videoTitle) {
-  //     // const $liveTitle = $infoHeads[0] as HTMLElement;
-  //     // $liveTitle.style.justifyContent = "space-between";
-  //     const $videoHelper = document.createElement("div");
-  //     $videoHelper.id = "chzzk-plus-video-helper";
-  //     $videoHelper.style.marginLeft = "1rem";
-  //     $videoTitle.appendChild($videoHelper);
-  //     createReactElement($videoHelper, VideoHelper);
-  //   }
-  // }
-
   /*
     치지직내 PIP 기능 추가되어 제거함
     // // Feat: PIP 실행 버튼 추가 ==================================================================

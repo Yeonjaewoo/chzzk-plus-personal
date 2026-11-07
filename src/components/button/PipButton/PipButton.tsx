@@ -1,5 +1,3 @@
-// import "./PipButton.css";
-
 import React from 'react';
 import { VIDEO_PIP_BTN } from '../../../constants/class';
 import { isTypingTarget } from '../../../utils/dom';

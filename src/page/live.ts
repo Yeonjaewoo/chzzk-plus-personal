@@ -1,4 +1,3 @@
-// import Barricade from "../components/video/Barricade/Barricade";
 import FastButton from '../components/button/FastButton/FastButton';
 import AudioCompressorButton from '../components/button/AudioCompressorButton/AudioCompressorButton';
 
@@ -150,19 +149,6 @@ export const editLivePage = async () => {
 
     return;
   }
-  // 영상 Layout이 발견이 되었다면 content를 수정할 준비가 되었음.
-  // if (!document.getElementById("chzzk-plus-live-helper")) {
-  // Feat: Helper 추가 (즐겨찾기, 녹화, 캡처) =========================================================
-  // const $infoHeads = document.getElementsByClassName(LIVE_INFORMATION_HEAD);
-  // if ($infoHeads.length > 0) {
-  //   const $liveTitle = $infoHeads[0] as HTMLElement;
-  //   $liveTitle.style.justifyContent = "space-between";
-  //   const $liveHelper = document.createElement("div");
-  //   $liveHelper.id = "chzzk-plus-live-helper";
-  //   $liveTitle.appendChild($liveHelper);
-  //   createReactElement($liveHelper, LiveHelper);
-  // }
-  // }
 
   // 비디오 지연(버퍼) 시간 표시 (활성화 시 채팅 입력창 placeholder 에 표기)
   bufferDisplaySetting();

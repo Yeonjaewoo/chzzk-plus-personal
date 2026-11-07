@@ -14,9 +14,6 @@ export const FOLLOWING_REFRESH_ENABLE = 'czp-following-refresh';
 export const FOLLOWING_AUTO_EXPAND = 'czp-following-auto-expand';
 export const FOLLOWING_HIDE_OFFLINE = 'czp-following-hide-offline';
 
-// 비디오 플레이어 보호 모드
-export const BARRICADE = 'barricade';
-
 export const FAST_BUTTON = 'czp-fast-btn';
 export const PIP_BUTTON = 'czp-pip-btn';
 export const AUDIO_COMPRESSOR = 'czp-compressor-btn';
