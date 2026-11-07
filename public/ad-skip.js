@@ -689,13 +689,9 @@
   function getStreamKey(url) {
     if (!url || typeof url !== 'string') return '';
     try {
-      const pathname = new URL(url, 'https://chzzk.naver.com').pathname;
-      const parts = pathname.split('/').filter(Boolean);
-      return parts.length >= 2 ? parts.slice(-2).join('/') : parts[0] || url;
+      return new URL(url, 'https://chzzk.naver.com').pathname;
     } catch {
-      const clean = url.split('?')[0];
-      const parts = clean.split('/').filter(Boolean);
-      return parts.length >= 2 ? parts.slice(-2).join('/') : clean;
+      return url.split('?')[0];
     }
   }
 
@@ -768,7 +764,10 @@
     const key = getStreamKey(url);
     let store = chunklistStores.get(key);
 
-    if (!store || parsed.startSeq < store.startSeq || parsed.startSeq > store.latestSeq + 300) {
+    // 연속적인 청크(parsed.startSeq <= store.latestSeq + 1)일 때만 안전하게 누적한다.
+    // 1개 이상의 청크 누락(gap)이 발생했거나 시퀀스가 역전된 경우(새 방송 진입, 다른 페이지 다녀옴 등)에는
+    // M3U8 시퀀스 불연속 결함 및 지연시간 왜곡(0초대 버퍼링 루프)을 방지하기 위해 깨끗하게 초기화한다.
+    if (!store || parsed.startSeq < store.startSeq || parsed.startSeq > store.latestSeq + 1) {
       if (chunklistStores.size >= MAX_CHUNKLIST_STREAMS) {
         chunklistStores.delete(chunklistStores.keys().next().value);
       }
@@ -1572,21 +1571,6 @@ ${on} #vod_rs_banner {
 
   function installLiveTimeMachineSliderSync() {
     try {
-      let policyThreshold = 2;
-      Object.defineProperty(Object.prototype, 'POLICY_LIVE_EDGE_THRESHOLD_S', {
-        get() {
-          return policyThreshold;
-        },
-        set(_) {
-          /* 2초로 고정하여 5초 이상 되감기 시 onLive가 false로 전환되도록 보장 */
-        },
-        configurable: true,
-      });
-    } catch {
-      /* noop */
-    }
-
-    try {
       const origDefineProperty = Object.defineProperty;
       Object.defineProperty = function (target, prop, descriptor) {
         if (prop === 'onLive' && descriptor && typeof descriptor.get === 'function') {
@@ -1607,7 +1591,8 @@ ${on} #vod_rs_banner {
                 : Number.isFinite(this.duration)
                   ? this.duration
                   : NaN;
-            if (Number.isFinite(current) && Number.isFinite(max) && max - current > 1.5) {
+            // 일반 라이브 저지연 버퍼는 2~3.5초에 위치하므로, 5초 이상 실제 되감기된 경우에만 onLive를 false로 전환한다.
+            if (Number.isFinite(current) && Number.isFinite(max) && max - current > 5) {
               return false;
             }
             return true;
@@ -1630,7 +1615,7 @@ ${on} #vod_rs_banner {
                 : Number.isFinite(this.duration)
                   ? this.duration
                   : NaN;
-            if (Number.isFinite(current) && Number.isFinite(max) && max - current > 1.5) {
+            if (Number.isFinite(current) && Number.isFinite(max) && max - current > 5) {
               return current;
             }
             return origGet.call(this);
@@ -1771,6 +1756,31 @@ ${on} #vod_rs_banner {
     window.addEventListener('keydown', handler, true);
   }
 
+  function installNavigationCleanup() {
+    if (typeof window === 'undefined') return;
+    const clear = () => {
+      chunklistStores.clear();
+    };
+    window.addEventListener('popstate', clear);
+    window.addEventListener('hashchange', clear);
+    if (typeof history !== 'undefined') {
+      const origPush = history.pushState;
+      if (typeof origPush === 'function') {
+        history.pushState = function () {
+          clear();
+          return origPush.apply(this, arguments);
+        };
+      }
+      const origReplace = history.replaceState;
+      if (typeof origReplace === 'function') {
+        history.replaceState = function () {
+          clear();
+          return origReplace.apply(this, arguments);
+        };
+      }
+    }
+  }
+
   // ── 설정 토글 ─────────────────────────────────────────────────
 
   window.addEventListener('message', event => {
@@ -1840,6 +1850,7 @@ ${on} #vod_rs_banner {
   install('ad playback mock', installAdPlaybackMock);
   install('live time machine slider sync', installLiveTimeMachineSliderSync);
   install('keyboard shortcuts', installKeyboardShortcuts);
+  install('navigation cleanup', installNavigationCleanup);
   applyRootState();
 
   // ISOLATED world 로더가 이미 설정을 읽었을 수도 있으므로 현재 값을 한 번 요청한다.

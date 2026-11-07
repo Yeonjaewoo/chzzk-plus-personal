@@ -2,7 +2,7 @@
 
 새 세션이나 새 PC에서 작업할 때 이 파일부터 읽습니다.  
 과거 버전(v2.0 ~ v2.7)의 상세 구현 및 아키텍처 기록은 [`docs/history.md`](file:///Users/choiwoojae/Documents/치지직%20올인원/docs/history.md)에 보관되어 있습니다.  
-최종 갱신: 2026-11-03
+최종 갱신: 2026-11-08
 
 ---
 
@@ -10,7 +10,7 @@
 
 - **프로젝트**: 치지직 플러스(`cheese-plus`) 개인 포크 (**비배포·개인용**)
 - **저장소**: `https://github.com/Yeonjaewoo/chzzk-plus-personal` (private)
-- **기준/현재 버전**: 업스트림 v2.0.8 → **현재 v2.9.17** (타임머신 방향키 5초 단일 이동 및 볼륨바 오조작 결함 수정)
+- **기준/현재 버전**: 업스트림 v2.0.8 → **현재 v2.9.18** (방송 간 이동 시 M3U8 갭 누적으로 인한 지연시간 감소 및 버퍼링 결함 수정)
 - **외부 참조**: `reference/` 폴더에 "올인원 리뉴얼(치즈 종합 도구 1.0.0)" 빌드 코드 보관 중 (.gitignore)
 
 ---
@@ -76,6 +76,7 @@
 | **v2.9.15** | `2151148` | 타임머신 M3U8 동기 누적 및 LL-HLS 결함 수정: XHR `responseText`/`response` 게터 내 동기 패치 보장(Hls.js 리스너 역전 완치), LL-HLS 미완료 `EXT-X-PART` 및 `PRELOAD-HINT` 보존, 마스터 플레이리스트 오탐지 방지 |
 | **v2.9.16** | `3af57cc` | 타임머신 방향키 시크바 동기화 결함 완치: 20초 임계값(`POLICY_LIVE_EDGE_THRESHOLD_S`) 2초 단축 보정, `onLive`/`refinedCurrentTime` 게터 래핑으로 되감기 위치 보존, 방향키 입력 즉시 슬라이더 CSS/DOM 인라인 동기화 및 `timeupdate`/`seeking` 이벤트 전달, `live-detail` `timeMachineActive` 자동 주입 |
 | **v2.9.17** | - | 타임머신 방향키 5초 단일 이동 및 볼륨바 오조작 결함 수정: `public/ad-skip.js` 내 키보드 이벤트 전파 차단(`stopPropagation`/`stopImmediatePropagation`)으로 치지직 기본 단축키 중복 호출(-10초 점프) 방지, 시크바 UI 동기화 대상을 프로그레스바 컨테이너로 엄격 한정하고 볼륨 조절바(`.pzp-pc__volume-slider`, `pzp-ui-slider--volume`) 오조작 원천 방지 |
+| **v2.9.18** | - | 방송 간 이동 시 청크리스트 갭 누적 및 0초대 지연시간 버퍼링 결함 수정: streamKey 전체 경로 보존, 연속하지 않는 시퀀스(`startSeq > latestSeq + 1`) 감지 시 저장소 클린 리셋, SPA/히스토리 이동(`popstate`/`pushState`/`replaceState`/`hashchange`) 시 청크 캐시 즉시 비우기, `Object.prototype` 오염 제거 및 `onLive` 판정 임계값 5초 보정 |
 
 ---
 

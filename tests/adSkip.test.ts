@@ -875,19 +875,13 @@ describe('광고 차단 스크립트', () => {
     expect(currentTime).toBe(50);
   });
 
-  it('라이브 타임머신 임계값을 2초로 보정하고 onLive 및 refinedCurrentTime 게터를 되감기 상태와 동기화한다', () => {
-    // 1. POLICY_LIVE_EDGE_THRESHOLD_S override check
-    const probe = {} as Record<string, unknown>;
-    probe.POLICY_LIVE_EDGE_THRESHOLD_S = 20;
-    expect(probe.POLICY_LIVE_EDGE_THRESHOLD_S).toBe(2);
-
-    // 2. Component prototype getter wrapping check
+  it('라이브 타임머신 onLive 및 refinedCurrentTime 게터를 되감기 상태(5초 초과)와 동기화한다', () => {
     class MockProgressSlider {
-      currentTime = 99.5;
+      currentTime = 98.0;
       duration = 100;
       seekable = [0, 100];
       $store = {
-        state: { currentTime: 99.5, duration: 100, seekable: [0, 100] },
+        state: { currentTime: 98.0, duration: 100, seekable: [0, 100] },
         getters: { onLive: true },
       };
       _dragging = false;
@@ -910,20 +904,95 @@ describe('광고 차단 스크립트', () => {
 
     const instance = new MockProgressSlider();
 
-    // Live edge: currentTime 99.5s, seekable.end 100s (diff 0.5s <= 1.5s)
+    // 일반 라이브 재생 중(지연 시간 2초 <= 5초): onLive 유지 및 duration 반환
     expect(instance.onLive).toBe(true);
     expect(instance.refinedCurrentTime).toBe(100);
 
-    // Rewound: currentTime 94.5s (diff 5.5s > 1.5s)
-    instance.currentTime = 94.5;
-    instance.$store.state.currentTime = 94.5;
+    // 방향키 등으로 되감긴 상태(diff 6.5s > 5초): onLive = false 및 되감긴 위치 반환
+    instance.currentTime = 93.5;
+    instance.$store.state.currentTime = 93.5;
     expect(instance.onLive).toBe(false);
-    expect(instance.refinedCurrentTime).toBe(94.5);
+    expect(instance.refinedCurrentTime).toBe(93.5);
 
-    // Dragging: should preserve dragging position
+    // 드래그 중: 드래그 임시 위치 보존
     instance._dragging = true;
     instance.sliderThumbPosition = 30;
     expect(instance.refinedCurrentTime).toBe(30);
+  });
+
+  it('청크 시퀀스 누락(gap) 발생 시 M3U8 누적 버퍼를 재설정하여 지연시간 왜곡 및 재생 중단을 방지한다', async () => {
+    const chunklistUrl =
+      'https://ex-nlive-streaming.navercdn.com/chzzk/lip2_kr/1080p/gap_test_chunklist.m3u8';
+    const cl1 = [
+      '#EXTM3U',
+      '#EXT-X-VERSION:7',
+      '#EXT-X-MEDIA-SEQUENCE:500',
+      '#EXTINF:2.000,',
+      'xhr_500.m4v',
+    ].join('\n');
+    const cl2 = [
+      '#EXTM3U',
+      '#EXT-X-VERSION:7',
+      '#EXT-X-MEDIA-SEQUENCE:501',
+      '#EXTINF:2.000,',
+      'xhr_501.m4v',
+    ].join('\n');
+    // 페이지 이동이나 네트워크 지연으로 시퀀스 502~509가 누락되고 510이 도착한 경우
+    const cl3 = [
+      '#EXTM3U',
+      '#EXT-X-VERSION:7',
+      '#EXT-X-MEDIA-SEQUENCE:510',
+      '#EXTINF:2.000,',
+      'xhr_510.m4v',
+    ].join('\n');
+
+    fetchMock.mockResolvedValueOnce(new Response(cl1, { status: 200 }));
+    const resp1 = await window.fetch(chunklistUrl);
+    const text1 = await resp1.text();
+    expect(text1).toContain('xhr_500.m4v');
+
+    fetchMock.mockResolvedValueOnce(new Response(cl2, { status: 200 }));
+    const resp2 = await window.fetch(chunklistUrl);
+    const text2 = await resp2.text();
+    expect(text2).toContain('xhr_500.m4v');
+    expect(text2).toContain('xhr_501.m4v');
+
+    // 갭 발생 시 이전 조각들과 억지로 이어붙이지 않고 새 시퀀스(510)로 클린 리셋
+    fetchMock.mockResolvedValueOnce(new Response(cl3, { status: 200 }));
+    const resp3 = await window.fetch(chunklistUrl);
+    const text3 = await resp3.text();
+    expect(text3).toContain('#EXT-X-MEDIA-SEQUENCE:510');
+    expect(text3).toContain('xhr_510.m4v');
+    expect(text3).not.toContain('xhr_500.m4v');
+  });
+
+  it('페이지 탐색(popstate, pushState) 시 이전 채널의 청크리스트 캐시를 완전히 초기화한다', async () => {
+    const chunklistUrl =
+      'https://ex-nlive-streaming.navercdn.com/chzzk/lip2_kr/1080p/nav_test_chunklist.m3u8';
+    const cl = [
+      '#EXTM3U',
+      '#EXT-X-VERSION:7',
+      '#EXT-X-MEDIA-SEQUENCE:100',
+      '#EXTINF:2.000,',
+      'seg_100.m4v',
+    ].join('\n');
+
+    fetchMock.mockResolvedValueOnce(new Response(cl, { status: 200 }));
+    await window.fetch(chunklistUrl);
+
+    expect(adSkip().getAccumulatedChunkCount()).toBeGreaterThan(0);
+
+    // 뒤로가기/앞으로가기 네비게이션 시 캐시가 즉시 비워짐
+    window.dispatchEvent(new PopStateEvent('popstate'));
+    expect(adSkip().getAccumulatedChunkCount()).toBe(0);
+
+    // 다시 청크 적재 후 pushState 로 페이지 전환 시 캐시가 즉시 비워짐
+    fetchMock.mockResolvedValueOnce(new Response(cl, { status: 200 }));
+    await window.fetch(chunklistUrl);
+    expect(adSkip().getAccumulatedChunkCount()).toBeGreaterThan(0);
+
+    history.pushState({}, '', '/live/another_channel');
+    expect(adSkip().getAccumulatedChunkCount()).toBe(0);
   });
 
   it('live-detail 및 status API 페이로드에 timeMachineActive = true를 자동 주입한다', async () => {
