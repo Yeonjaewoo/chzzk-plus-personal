@@ -79,7 +79,7 @@ let isSwapping = false;
 let swapTimer: number | null = null;
 let swapLoadListener: ((e: Event) => void) | null = null;
 let swapDomObserver: MutationObserver | null = null;
-let swapCoverEl: HTMLCanvasElement | null = null;
+let swapCoverEl: HTMLImageElement | null = null;
 let swapCoverTimer: number | null = null;
 let swapReadyListener: ((e: Event) => void) | null = null;
 let mvSessionSeq = 0;
@@ -456,32 +456,6 @@ const applyGridSizeChange = (nextSize: MultiviewGridSize): void => {
   });
 };
 
-type ParentWithMoveBefore = ParentNode & {
-  moveBefore?: (node: Node, child: Node | null) => void;
-};
-
-const moveNodePreservingMedia = (parent: HTMLElement, node: Node): void => {
-  if (node.parentNode === parent && !node.nextSibling) return;
-  const mover = (parent as ParentWithMoveBefore).moveBefore;
-  if (typeof mover === 'function' && node.isConnected && parent.isConnected) {
-    try {
-      mover.call(parent, node, null);
-      return;
-    } catch {
-      /* 섀도우 루트·문서 경계 등 moveBefore 불가 시 appendChild 로 폴백한다. */
-    }
-  }
-  parent.appendChild(node);
-};
-
-const scheduleElementFadeRemoval = (el: HTMLElement, onDone?: () => void): number => {
-  el.classList.add('is-fading');
-  return window.setTimeout(() => {
-    el.remove();
-    onDone?.();
-  }, 200);
-};
-
 const clearSwapCover = (): void => {
   if (swapCoverTimer !== null) {
     window.clearTimeout(swapCoverTimer);
@@ -513,28 +487,24 @@ const fadeOutSwapCover = (): void => {
     swapCoverTimer = null;
   }
   const cover = swapCoverEl;
-  swapCoverTimer = scheduleElementFadeRemoval(cover, () => {
-    if (swapCoverEl === cover) {
-      swapCoverEl = null;
-      swapCoverTimer = null;
-    }
-  });
+  cover.classList.add('is-fading');
+  swapCoverTimer = window.setTimeout(() => {
+    if (swapCoverEl === cover) clearSwapCover();
+  }, 200);
 };
 
-const createVideoSnapshotCanvas = (video: HTMLVideoElement | null, className: string): HTMLCanvasElement | null => {
-  if (!video || video.videoWidth <= 0 || video.videoHeight <= 0) return null;
+const captureVideoSnapshot = (video: HTMLVideoElement | null): string => {
+  if (!video || video.videoWidth <= 0 || video.videoHeight <= 0) return '';
   try {
     const canvas = document.createElement('canvas');
     canvas.width = video.videoWidth;
     canvas.height = video.videoHeight;
     const ctx = canvas.getContext('2d');
-    if (!ctx) return null;
+    if (!ctx) return '';
     ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
-    canvas.className = className;
-    canvas.setAttribute('aria-hidden', 'true');
-    return canvas;
+    return canvas.toDataURL('image/jpeg', 0.85);
   } catch {
-    return null;
+    return '';
   }
 };
 
@@ -564,15 +534,13 @@ const reattachHost = (nextHost: MultiviewHost): void => {
   resizeObserver?.disconnect();
   resizeObserver?.observe(nextHost.host);
 
-  for (const el of emptySlots) moveNodePreservingMedia(nextHost.host, el);
+  for (const el of emptySlots) nextHost.host.appendChild(el);
   for (const entry of cells.values()) {
-    moveNodePreservingMedia(nextHost.host, entry.el);
-    if (entry.video.paused && !document.hidden) {
-      entry.video.play().catch(() => {});
-    }
+    nextHost.host.appendChild(entry.el);
+    entry.video.play().catch(() => {});
   }
-  if (toolbarEl) moveNodePreservingMedia(nextHost.host, toolbarEl);
-  if (swapCoverEl) moveNodePreservingMedia(nextHost.main, swapCoverEl);
+  if (toolbarEl) nextHost.host.appendChild(toolbarEl);
+  if (swapCoverEl) nextHost.main.appendChild(swapCoverEl);
 };
 
 export const swapWithMain = (cellPos: number): void => {
@@ -591,15 +559,16 @@ export const swapWithMain = (cellPos: number): void => {
   // 전환 직후 서브 슬롯이 즉시 스트림을 열 수 있도록 SPA 이동과 병렬로 live-detail 을 미리 조회한다.
   const prevDetailPromise = getLiveDetail(prevMainId, { gridBypass: gridBypassEnabled });
 
-  const targetCover = createVideoSnapshotCanvas(targetCell.video, 'czp-mv-swap-cover');
-  const mainCover = createVideoSnapshotCanvas(
-    document.querySelector<HTMLVideoElement>(WEBPLAYER_VIDEO),
-    'czp-mv-sub-cover',
-  );
+  const targetSnapshot = captureVideoSnapshot(targetCell.video);
+  const mainSnapshot = captureVideoSnapshot(document.querySelector<HTMLVideoElement>(WEBPLAYER_VIDEO));
 
-  if (targetCover) {
-    activeHost.main.appendChild(targetCover);
-    swapCoverEl = targetCover;
+  if (targetSnapshot) {
+    const cover = document.createElement('img');
+    cover.className = 'czp-mv-swap-cover';
+    cover.alt = '';
+    cover.src = targetSnapshot;
+    activeHost.main.appendChild(cover);
+    swapCoverEl = cover;
   }
 
   // SPA 라우터가 host/main DOM 을 교체하는 즉시 서브 셀·스냅샷 커버를 새 컨테이너로 무손실 이동해 깜빡임을 차단한다.
@@ -623,14 +592,12 @@ export const swapWithMain = (cellPos: number): void => {
     isSwapping = false;
 
     if (sessionAtStart !== mvSessionSeq || !activeHost) {
-      mainCover?.remove();
       clearSwapCover();
       return;
     }
 
     const nextHost = findMultiviewHost();
     if (!nextHost) {
-      mainCover?.remove();
       clearSwapCover();
       exitMultiview();
       return;
@@ -644,7 +611,7 @@ export const swapWithMain = (cellPos: number): void => {
     removeSubCell(cellPos, true);
     void addSubChannel(prevMainId, cellPos, {
       startMuted: true,
-      coverCanvas: mainCover,
+      poster: mainSnapshot,
       detailPromise: prevDetailPromise,
     });
 
@@ -816,24 +783,15 @@ export const toggleMultiview = (): void => {
 export const addSubChannel = async (
   rawChannelId: string,
   preferredPos?: number,
-  options?: { startMuted?: boolean; coverCanvas?: HTMLCanvasElement | null; detailPromise?: Promise<LiveDetail> },
+  options?: { startMuted?: boolean; poster?: string; detailPromise?: Promise<LiveDetail> },
 ): Promise<boolean> => {
   const channelId = rawChannelId.toLowerCase();
-  if (!enabled || !channelId) {
-    options?.coverCanvas?.remove();
-    return false;
-  }
+  if (!enabled || !channelId) return false;
 
   const currentMain = mainChannelId || getCurrentMainChannelId();
-  if (channelId === currentMain || isSubChannelActive(channelId)) {
-    options?.coverCanvas?.remove();
-    return false;
-  }
+  if (channelId === currentMain || isSubChannelActive(channelId)) return false;
 
-  if (!activeHost && !enterMultiview()) {
-    options?.coverCanvas?.remove();
-    return false;
-  }
+  if (!activeHost && !enterMultiview()) return false;
 
   let slotPos = -1;
   if (typeof preferredPos === 'number' && slotCoords[preferredPos] && !cells.has(preferredPos)) {
@@ -841,10 +799,7 @@ export const addSubChannel = async (
   } else {
     slotPos = slotCoords.findIndex((_, idx) => !cells.has(idx));
   }
-  if (slotPos < 0) {
-    options?.coverCanvas?.remove();
-    return false;
-  }
+  if (slotPos < 0) return false;
 
   const sessionSeq = mvSessionSeq;
   const coord = slotCoords[slotPos];
@@ -862,41 +817,7 @@ export const addSubChannel = async (
   video.playsInline = true;
   video.autoplay = true;
   video.disablePictureInPicture = true;
-
-  const coverCanvas = options?.coverCanvas ?? null;
-  let coverTimer: number | null = null;
-  let coverFaded = false;
-  const detachSubCoverListeners = (): void => {
-    video.removeEventListener('loadeddata', fadeOutSubCover);
-    video.removeEventListener('canplay', fadeOutSubCover);
-    video.removeEventListener('playing', fadeOutSubCover);
-  };
-  const fadeOutSubCover = (): void => {
-    if (!coverCanvas || coverFaded) return;
-    coverFaded = true;
-    detachSubCoverListeners();
-    if (coverTimer !== null) {
-      window.clearTimeout(coverTimer);
-      coverTimer = null;
-    }
-    coverTimer = scheduleElementFadeRemoval(coverCanvas, () => {
-      coverTimer = null;
-    });
-  };
-  const cleanupSubCover = (): void => {
-    detachSubCoverListeners();
-    if (coverTimer !== null) {
-      window.clearTimeout(coverTimer);
-      coverTimer = null;
-    }
-    coverCanvas?.remove();
-  };
-  if (coverCanvas) {
-    video.addEventListener('loadeddata', fadeOutSubCover);
-    video.addEventListener('canplay', fadeOutSubCover);
-    video.addEventListener('playing', fadeOutSubCover);
-    coverTimer = window.setTimeout(fadeOutSubCover, 1500);
-  }
+  if (options?.poster) video.poster = options.poster;
 
   const initialVol = options?.startMuted ? 0 : getSavedVolume(channelId);
   video.volume = initialVol;
@@ -1015,11 +936,7 @@ export const addSubChannel = async (
 
   controls.append(volWrap, qualitySelect);
   overlay.append(topBar, controls);
-  if (coverCanvas) {
-    screen.append(video, coverCanvas, overlay);
-  } else {
-    screen.append(video, overlay);
-  }
+  screen.append(video, overlay);
   cellEl.appendChild(screen);
 
   const entry: SubCellEntry = {
@@ -1032,7 +949,6 @@ export const addSubChannel = async (
     channelName: '',
     cleanup: () => {
       volWrap.removeEventListener('wheel', onVolWheel);
-      cleanupSubCover();
     },
   };
 
