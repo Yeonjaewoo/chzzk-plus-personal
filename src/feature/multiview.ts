@@ -265,7 +265,11 @@ const openSearchPopover = (pos: number): void => {
   if (!slotContainer) return;
 
   const box = document.createElement('div');
-  box.className = coord.isBottomRow ? 'czp-mv-search up' : 'czp-mv-search';
+  const boxClasses = ['czp-mv-search'];
+  if (coord.isBottomRow || (gridSize >= 4 && coord.row >= 2)) boxClasses.push('up');
+  if (coord.col === gridSize - 1) boxClasses.push('align-right');
+  else if (coord.col === 0) boxClasses.push('align-left');
+  box.className = boxClasses.join(' ');
 
   const input = document.createElement('input');
   input.type = 'text';

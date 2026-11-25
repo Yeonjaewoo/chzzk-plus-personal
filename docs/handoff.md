@@ -10,7 +10,7 @@
 
 - **프로젝트**: 치지직 플러스(`cheese-plus`) 개인 포크 (**비배포·개인용**)
 - **저장소**: `https://github.com/Yeonjaewoo/chzzk-plus-personal` (private)
-- **기준/현재 버전**: 업스트림 v2.0.8 → **현재 v2.10.6** (멀티뷰 더블클릭 전환 불필요한 `sub-cover`/`moveBefore` 보일러플레이트 정리 및 `live-detail` 병렬 사전 조회 유지)
+- **기준/현재 버전**: 업스트림 v2.0.8 → **현재 v2.10.7** (멀티뷰 `+` 채널 추가 목록 UI 390px 2열 와이드 확대·가장자리 정렬 보정)
 - **외부 참조**: `reference/` 폴더에 4대 참조군(올인원 1.5.1, 리뉴얼 1.0.0, 라이트 `reference/lite/`, 커스텀 `reference/custom/`) 코드 보관 중 (.gitignore)
 
 ---
@@ -84,7 +84,8 @@
 | **v2.10.3** | `acb546b` | 멀티뷰 파티 방송 목록 누락 및 타 방송 이동 시 화면 미노출 버그 수정: `+` 목록에서 `followings/live` API(`fetchFollowingLiveChannels`) 병행 조회로 파티(같이 보기)·접힌 팔로잉 방송까지 누락 없이 표시, `content.tsx`에 Navigation API(`navigatesuccess`)·`reconcile()` URL 변경 감지 및 `reconcileMultiview()` 분리 호스트 자동 종료 가드 추가 |
 | **v2.10.4** | `48a37ef` | 멀티뷰 더블클릭 메인 전환 깜빡임 제거: 전환 직전 메인/서브 마지막 프레임을 스냅샷 캡처해 메인 `czp-mv-swap-cover`(loadeddata 시 180ms 페이드아웃) 및 강등 서브 `video.poster`로 유지하고, `isSwapping` 중 `MutationObserver` + `czp-mv-swapping` 가드로 호스트 교체 즉시 무손실 재부착 |
 | **v2.10.5** | `6adb28a` | 멀티뷰 더블클릭 전환 잔여 렉 완화 시도: `canvas` 직접 커버(`.czp-mv-sub-cover`), `moveBefore`, `live-detail` 사전 조회 추가 |
-| **v2.10.6** | - | 멀티뷰 전환 코드 경량 정리: 체감 이득이 미미한 `.czp-mv-sub-cover`·`moveBefore` 보일러플레이트 제거 후 `poster` 구조로 단순화하고, `live-detail` 병렬 사전 조회만 유지 |
+| **v2.10.6** | `3a9e387` | 멀티뷰 전환 코드 경량 정리: 체감 이득이 미미한 `.czp-mv-sub-cover`·`moveBefore` 보일러플레이트 제거 후 `poster` 구조로 단순화하고, `live-detail` 병렬 사전 조회만 유지 |
+| **v2.10.7** | - | 멀티뷰 `+` 채널 추가 목록 UI 확대(3안): 팝오버 폭 `390px`·목록 높이 `290px`·2열 그리드·28px 프로필·다크 스크롤바 적용 및 `1+3`/`1+5`/`1+7` 가장자리 잘림 방지(`align-left`/`align-right`/`up`) |
 
 ---
 

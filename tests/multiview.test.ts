@@ -435,4 +435,31 @@ describe('multiview DOM lifecycle and double-click main swap', () => {
 
     fetchMock.mockRestore();
   });
+
+  it('+ 버튼 검색 팝오버가 위치에 따라 가장자리 잘림 방지 클래스(align-left/align-right/up)를 부여한다', () => {
+    const fetchMock = mockLiveDetailFetch();
+    expect(enterMultiview()).toBe(true);
+
+    const addButtons = () => [...document.querySelectorAll<HTMLButtonElement>('.czp-mv-add')];
+    // 1+3 기준 슬롯 0(우측 상단) → align-right
+    addButtons()[0].click();
+    let box = document.querySelector('.czp-mv-search')!;
+    expect(box.classList.contains('align-right')).toBe(true);
+    expect(box.classList.contains('up')).toBe(false);
+
+    // 슬롯 1(좌측 하단) → up + align-left
+    addButtons()[1].click();
+    box = document.querySelector('.czp-mv-search')!;
+    expect(box.classList.contains('up')).toBe(true);
+    expect(box.classList.contains('align-left')).toBe(true);
+
+    // 1+7 전환 후 우측 중간 하단(pos=2, col=3, row=2) → up + align-right
+    document.querySelector<HTMLButtonElement>('.czp-mv-toolbar button[data-grid="4"]')!.click();
+    addButtons()[2].click();
+    box = document.querySelector('.czp-mv-search')!;
+    expect(box.classList.contains('up')).toBe(true);
+    expect(box.classList.contains('align-right')).toBe(true);
+
+    fetchMock.mockRestore();
+  });
 });

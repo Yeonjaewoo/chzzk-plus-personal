@@ -316,15 +316,26 @@ html.czp-mv [data-czp-mv-main='true'] {
   left: 50%;
   top: calc(100% + 6px);
   transform: translateX(-50%);
-  width: 210px;
-  padding: 6px;
+  width: min(390px, 80vw);
+  padding: 10px;
   border-radius: 8px;
   background: #181a1f;
   border: 1px solid #2b2f38;
   box-shadow: 0 10px 24px rgba(0, 0, 0, 0.55);
   z-index: 10;
-  font-size: 12px;
+  font-size: 13.5px;
   text-align: left;
+}
+
+.czp-mv-search.align-left {
+  left: -24px;
+  transform: none;
+}
+
+.czp-mv-search.align-right {
+  left: auto;
+  right: -12px;
+  transform: none;
 }
 
 .czp-mv-search.up {
@@ -335,12 +346,12 @@ html.czp-mv [data-czp-mv-main='true'] {
 .czp-mv-search input {
   width: 100%;
   box-sizing: border-box;
-  padding: 5px 8px;
+  padding: 8px 11px;
   border-radius: 6px;
   border: 1px solid #303540;
   background: #101216;
   color: #fff;
-  font-size: 12px;
+  font-size: 14px;
   outline: none;
 }
 
@@ -349,21 +360,47 @@ html.czp-mv [data-czp-mv-main='true'] {
 }
 
 .czp-mv-search ul {
-  margin: 6px 0 0;
+  margin: 8px 0 0;
   padding: 0;
   list-style: none;
-  max-height: 180px;
+  max-height: 290px;
   overflow-y: auto;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 4px;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(255, 255, 255, 0.22) transparent;
+}
+
+.czp-mv-search ul::-webkit-scrollbar {
+  width: 6px;
+}
+
+.czp-mv-search ul::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.czp-mv-search ul::-webkit-scrollbar-thumb {
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.22);
 }
 
 .czp-mv-search li {
   display: flex;
   align-items: center;
   gap: 8px;
-  padding: 5px 6px;
+  min-width: 0;
+  padding: 7px 8px;
   border-radius: 6px;
   color: #e4e7ec;
   cursor: pointer;
+}
+
+.czp-mv-search li span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .czp-mv-search li:hover {
@@ -372,6 +409,7 @@ html.czp-mv [data-czp-mv-main='true'] {
 }
 
 .czp-mv-search li.czp-mv-search-empty {
+  grid-column: 1 / -1;
   color: #8b929e;
   cursor: default;
   justify-content: center;
@@ -383,8 +421,8 @@ html.czp-mv [data-czp-mv-main='true'] {
 }
 
 .czp-mv-search img {
-  width: 22px;
-  height: 22px;
+  width: 28px;
+  height: 28px;
   border-radius: 50%;
   object-fit: cover;
   flex: none;
