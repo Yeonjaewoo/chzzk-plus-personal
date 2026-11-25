@@ -85,6 +85,20 @@ let tooltipHideTimer: number | undefined;
 let accumulated = 0;
 let lastDirection = 0;
 
+type VolumeScaleState = {
+  scale: number;
+  lastSelfRaw: number;
+  lastSeenUi: number;
+  lastSrc: string;
+};
+
+// PZP 음량 노멀라이제이션(_solLoudness)이 적용된 클립/VOD 는 UI 100% 시 실제 video.volume 이
+// 0.65 등으로 낮춰져 있으므로, 슬라이더 UI 비율과 실제 video.volume 의 비율을 추적해 맞춘다.
+let volumeScaleStates = new WeakMap<HTMLVideoElement, VolumeScaleState>();
+
+const MIN_VOLUME_SCALE = 0.05;
+const MAX_VOLUME_SCALE = 4;
+
 const resetAccumulation = (): void => {
   accumulated = 0;
   lastDirection = 0;
@@ -153,6 +167,45 @@ const findVolumeAnchor = (container: HTMLElement): VolumeAnchor => {
     button: firstMatch(container, VOLUME_BUTTON_SELECTORS),
     control: firstMatch(container, VOLUME_CONTROL_SELECTORS),
   };
+};
+
+const clampScale = (value: number): number => Math.max(MIN_VOLUME_SCALE, Math.min(MAX_VOLUME_SCALE, value));
+
+/**
+ * PZP 볼륨 슬라이더 DOM 에서 현재 UI 음량 비율(0~1)을 읽는다.
+ * 음소거 상태이거나 UI 비율 속성이 없으면 null 을 반환한다.
+ */
+const readSliderUiFraction = (slider: HTMLElement | null): number | null => {
+  if (!slider) return null;
+
+  const rangeInput = slider.querySelector<HTMLInputElement>('input.pzp-ui-slider__aria-range');
+  if (rangeInput && rangeInput.value !== '') {
+    const val = Number(rangeInput.value);
+    const max = Number(rangeInput.getAttribute('max')) || 1;
+    if (Number.isFinite(val) && max > 0) {
+      const ratio = val / max;
+      if (ratio >= 0 && ratio <= 1) return ratio;
+    }
+  }
+
+  const ariaTarget = slider.hasAttribute('aria-valuenow') ? slider : slider.querySelector<HTMLElement>('[aria-valuenow]');
+  if (ariaTarget) {
+    const now = Number(ariaTarget.getAttribute('aria-valuenow'));
+    const max = Number(ariaTarget.getAttribute('aria-valuemax')) || 100;
+    if (Number.isFinite(now) && max > 0) {
+      const ratio = now / max;
+      if (ratio >= 0 && ratio <= 1) return ratio;
+    }
+  }
+
+  const handler = slider.querySelector<HTMLElement>('.pzp-ui-slider__handler-wrap');
+  const left = handler?.style.left;
+  if (left && left.endsWith('%')) {
+    const pct = Number.parseFloat(left);
+    if (Number.isFinite(pct) && pct >= 0 && pct <= 100) return pct / 100;
+  }
+
+  return null;
 };
 
 const getTooltipMount = (): HTMLElement => {
@@ -358,12 +411,36 @@ const handleWheel = (event: WheelEvent, container: HTMLElement): void => {
 
   // 음소거 상태에서 위로 굴리면 바로 해제하고 5%부터 올린다.
   // deltaY 는 아래로 굴릴 때 양수이므로 부호를 뒤집어 음량에 더한다.
-  const current = video.muted ? 0 : video.volume;
-  const next = Math.min(1, Math.max(0, Math.round((current - steps * WHEEL_VOLUME_STEP) * 100) / 100));
+  const src = video.currentSrc || video.src;
+  let state = volumeScaleStates.get(video);
+  if (!state || state.lastSrc !== src) {
+    state = { scale: 1, lastSelfRaw: -1, lastSeenUi: -1, lastSrc: src };
+    volumeScaleStates.set(video, state);
+  }
 
-  video.volume = next;
-  video.muted = next === 0;
-  showTooltip(container, next);
+  const anchor = findVolumeAnchor(container);
+  const uiFraction = readSliderUiFraction(anchor.slider);
+  const externallyChanged = state.lastSelfRaw < 0 || Math.abs(video.volume - state.lastSelfRaw) > 0.001;
+  const uiFlushed = uiFraction !== null && Math.abs(uiFraction - state.lastSeenUi) > 0.001;
+
+  let currentUi: number;
+  if (video.muted || video.volume === 0) {
+    currentUi = 0;
+  } else if (uiFraction !== null && uiFraction > 0.01 && (externallyChanged || uiFlushed)) {
+    state.scale = clampScale(video.volume / uiFraction);
+    currentUi = uiFraction;
+  } else {
+    currentUi = Math.min(1, video.volume / state.scale);
+  }
+
+  const nextUi = Math.min(1, Math.max(0, Math.round((currentUi - steps * WHEEL_VOLUME_STEP) * 100) / 100));
+  const nextRaw = Math.min(1, Math.max(0, Math.round(nextUi * state.scale * 10000) / 10000));
+
+  video.volume = nextRaw;
+  video.muted = nextUi === 0;
+  state.lastSelfRaw = video.volume;
+  state.lastSeenUi = uiFraction ?? -1;
+  showTooltip(container, nextUi);
 };
 
 const wheelListener = (event: WheelEvent): void => {
@@ -424,5 +501,6 @@ export async function initWheelVolume(): Promise<void> {
 export const resetWheelVolume = (): void => {
   detach();
   enabled = true;
+  volumeScaleStates = new WeakMap<HTMLVideoElement, VolumeScaleState>();
   document.getElementById(STYLE_ID)?.remove();
 };

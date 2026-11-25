@@ -369,4 +369,62 @@ describe('볼륨 퍼센트 툴팁', () => {
     expect(video.volume).toBeCloseTo(0.5, 5);
     expect(tooltip()).toBeNull();
   });
+
+  it('음량 노멀라이제이션(65% 상한)이 걸린 클립에서도 100% UI 비율을 유지해 슬라이더가 넘치지 않는다', () => {
+    const GAIN = 0.65;
+    document.body.innerHTML = `
+      <div class="pzp-pc">
+        <video></video>
+        <div class="pzp-pc__volume-control">
+          <button class="pzp-pc__volume-button" aria-label="음소거"></button>
+          <div class="pzp-pc__volume-slider" role="slider" aria-valuenow="100" aria-valuemax="100">
+            <input class="pzp-ui-slider__aria-range" type="range" max="1" value="1" />
+            <div class="pzp-ui-slider__handler-wrap" style="left: 100%"></div>
+          </div>
+        </div>
+      </div>`;
+
+    const video = document.querySelector('video')!;
+    const button = document.querySelector<HTMLElement>('.pzp-pc__volume-button')!;
+    const slider = document.querySelector<HTMLElement>('.pzp-pc__volume-slider')!;
+    const rangeInput = slider.querySelector<HTMLInputElement>('.pzp-ui-slider__aria-range')!;
+    const handlerWrap = slider.querySelector<HTMLElement>('.pzp-ui-slider__handler-wrap')!;
+
+    // PZP 마우스 드래그 최대 상태(UI 100%, 실제 video.volume = 0.65) 및 volumechange 시 PZP 동기화 모사
+    video.volume = GAIN;
+    video.addEventListener('volumechange', () => {
+      const ui = video.muted ? 0 : video.volume / GAIN;
+      rangeInput.value = String(ui);
+      slider.setAttribute('aria-valuenow', String(Math.round(ui * 100)));
+      handlerWrap.style.left = `${ui * 100}%`;
+    });
+
+    refreshWheelVolume();
+
+    // 100% 상태에서 위로 굴려도 실제 video.volume 이 0.65 를 넘지 않아 슬라이더가 100% 바깥으로 튀지 않아야 한다.
+    wheel(button, -WHEEL_VOLUME_DELTA_PER_STEP);
+    expect(video.volume).toBeCloseTo(0.65, 4);
+    expect(Number(rangeInput.value)).toBeLessThanOrEqual(1);
+    expect(handlerWrap.style.left).toBe('100%');
+    expect(tooltip()?.textContent).toBe('100%');
+
+    // 아래로 두 번(95% → 90%) 굴릴 때 노멀라이즈 비율이 유지되어야 한다.
+    wheel(button, WHEEL_VOLUME_DELTA_PER_STEP);
+    expect(video.volume).toBeCloseTo(0.95 * GAIN, 4);
+    expect(tooltip()?.textContent).toBe('95%');
+
+    wheel(button, WHEEL_VOLUME_DELTA_PER_STEP);
+    expect(video.volume).toBeCloseTo(0.9 * GAIN, 4);
+    expect(tooltip()?.textContent).toBe('90%');
+
+    // 0% 로 음소거했다가 다시 올려도 5% * 0.65 로 복귀한다.
+    for (let i = 0; i < 18; i++) wheel(button, WHEEL_VOLUME_DELTA_PER_STEP);
+    expect(video.muted).toBe(true);
+    expect(tooltip()?.textContent).toBe('0%');
+
+    wheel(button, -WHEEL_VOLUME_DELTA_PER_STEP);
+    expect(video.muted).toBe(false);
+    expect(video.volume).toBeCloseTo(0.05 * GAIN, 4);
+    expect(tooltip()?.textContent).toBe('5%');
+  });
 });
