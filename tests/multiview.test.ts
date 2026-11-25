@@ -385,21 +385,34 @@ describe('multiview DOM lifecycle and double-click main swap', () => {
     fetchMock.mockRestore();
   });
 
-  it('더블클릭 전환 중 스냅샷 커버가 표시되었다가 loadeddata 이후 페이드아웃·제거되고 새 호스트에도 재부착된다', async () => {
+  it('더블클릭 전환 중 canvas 스냅샷 커버·사전 조회·moveBefore 재부착이 동작하고 loadeddata 이후 페이드아웃된다', async () => {
     const fetchMock = mockLiveDetailFetch();
     await addSubChannel(CHANNEL_SUB1);
+    await addSubChannel(CHANNEL_SUB2);
 
-    const cell = document.querySelector<HTMLElement>('.czp-mv-cell')!;
+    const cells = document.querySelectorAll<HTMLElement>('.czp-mv-cell');
+    const cell = cells[0];
+    const otherCell = cells[1];
     const subVideo = cell.querySelector<HTMLVideoElement>('video')!;
+    const mainVideo = document.querySelector<HTMLVideoElement>('.webplayer-internal-video')!;
     Object.defineProperty(subVideo, 'videoWidth', { configurable: true, value: 640 });
     Object.defineProperty(subVideo, 'videoHeight', { configurable: true, value: 360 });
+    Object.defineProperty(mainVideo, 'videoWidth', { configurable: true, value: 1280 });
+    Object.defineProperty(mainVideo, 'videoHeight', { configurable: true, value: 720 });
 
+    // 나머지 서브 셀의 기존 음량·음소거 상태는 전환 후에도 그대로 유지되어야 한다.
+    const otherVideo = otherCell.querySelector<HTMLVideoElement>('video')!;
+    otherVideo.volume = 0.4;
+    otherVideo.muted = false;
+
+    const drawImageSpy = vi.fn();
+    const toDataUrlSpy = vi.fn(() => 'data:image/jpeg;base64,MOCK');
     const origCreateElement = document.createElement.bind(document);
     vi.spyOn(document, 'createElement').mockImplementation((tagName: string) => {
       const el = origCreateElement(tagName);
       if (tagName.toLowerCase() === 'canvas') {
-        (el as HTMLCanvasElement).getContext = vi.fn(() => ({ drawImage: vi.fn() })) as unknown as HTMLCanvasElement['getContext'];
-        (el as HTMLCanvasElement).toDataURL = vi.fn(() => 'data:image/jpeg;base64,MOCK');
+        (el as HTMLCanvasElement).getContext = vi.fn(() => ({ drawImage: drawImageSpy })) as unknown as HTMLCanvasElement['getContext'];
+        (el as HTMLCanvasElement).toDataURL = toDataUrlSpy;
       }
       return el;
     });
@@ -409,23 +422,61 @@ describe('multiview DOM lifecycle and double-click main swap', () => {
       return 1;
     });
 
+    const fetchCountBeforeSwap = fetchMock.mock.calls.length;
     cell.dispatchEvent(new MouseEvent('dblclick', { bubbles: true }));
-    expect(document.documentElement.classList.contains('czp-mv-swapping')).toBe(true);
-    const cover = document.querySelector<HTMLImageElement>('.czp-mv-swap-cover');
-    expect(cover).not.toBeNull();
-    expect(cover?.src).toContain('data:image/jpeg;base64,MOCK');
 
-    // loadstart 후 loadeddata 발생 → 커버 페이드아웃 시작
-    const mainVideo = document.querySelector<HTMLVideoElement>('.webplayer-internal-video')!;
-    mainVideo.dispatchEvent(new Event('loadstart', { bubbles: true }));
+    // 1) 동기 JPEG 인코딩(toDataURL) 없이 canvas 커버가 생성되고, 이전 메인 live-detail 은 즉시 사전 조회된다.
+    expect(document.documentElement.classList.contains('czp-mv-swapping')).toBe(true);
+    const cover = document.querySelector<HTMLCanvasElement>('.czp-mv-swap-cover');
+    expect(cover).toBeInstanceOf(HTMLCanvasElement);
+    expect(drawImageSpy).toHaveBeenCalledTimes(2);
+    expect(toDataUrlSpy).not.toHaveBeenCalled();
+    expect(fetchMock.mock.calls.length).toBe(fetchCountBeforeSwap + 1);
+    expect(String(fetchMock.mock.calls[fetchCountBeforeSwap][0])).toContain(CHANNEL_MAIN);
+
+    // 2) main 교체 시 host 의 moveBefore 가 지원되면 appendChild 대신 moveBefore 로 서브 셀을 유지 이동한다.
+    const hostWrap = document.getElementById('mv-host-wrap')!;
+    const prevMainWrap = document.getElementById('mv-main-wrap')!;
+    const nextMainWrap = origCreateElement('div');
+    nextMainWrap.id = 'mv-main-wrap-next';
+    const nextLayout = origCreateElement('div');
+    nextLayout.id = 'live_player_layout';
+    const nextMainVideo = origCreateElement('video');
+    nextMainVideo.className = 'webplayer-internal-video';
+    nextLayout.appendChild(nextMainVideo);
+    nextMainWrap.appendChild(origCreateElement('div')).appendChild(nextLayout);
+    const moveBeforeSpy = vi.fn((node: Node, child: Node | null) => {
+      hostWrap.insertBefore(node, child);
+    });
+    (hostWrap as unknown as { moveBefore: typeof moveBeforeSpy }).moveBefore = moveBeforeSpy;
+
+    prevMainWrap.replaceWith(nextMainWrap);
+
+    await vi.waitFor(() => {
+      expect(moveBeforeSpy).toHaveBeenCalled();
+    });
+
+    // loadstart 후 loadeddata 발생 → 메인 커버 페이드아웃 시작 및 강등 서브 셀 sub-cover 확인
+    nextMainVideo.dispatchEvent(new Event('loadstart', { bubbles: true }));
     expect(document.documentElement.classList.contains('czp-mv-swapping')).toBe(false);
 
-    mainVideo.dispatchEvent(new Event('loadeddata', { bubbles: true }));
+    nextMainVideo.dispatchEvent(new Event('loadeddata', { bubbles: true }));
     expect(document.querySelector('.czp-mv-swap-cover')?.classList.contains('is-fading')).toBe(true);
 
     await vi.waitFor(() => {
       expect(__getMultiviewStateForTest().mainChannelId).toBe(CHANNEL_SUB1);
     });
+    // 사전 조회된 Promise 재사용으로 중복 live-detail 호출이 없어야 한다.
+    expect(fetchMock.mock.calls.length).toBe(fetchCountBeforeSwap + 1);
+
+    const demotedCell = document.querySelector<HTMLElement>(`.czp-mv-cell[data-czp-mv-channel="${CHANNEL_MAIN}"]`)!;
+    expect(demotedCell.querySelector<HTMLVideoElement>('video')?.muted).toBe(true);
+    expect(demotedCell.querySelector('.czp-mv-sub-cover')).toBeInstanceOf(HTMLCanvasElement);
+    expect(otherVideo.muted).toBe(false);
+    expect(otherVideo.volume).toBe(0.4);
+
+    demotedCell.querySelector<HTMLVideoElement>('video')!.dispatchEvent(new Event('loadeddata'));
+    expect(demotedCell.querySelector('.czp-mv-sub-cover')?.classList.contains('is-fading')).toBe(true);
 
     fetchMock.mockRestore();
   });

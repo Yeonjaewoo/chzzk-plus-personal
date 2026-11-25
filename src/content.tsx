@@ -142,6 +142,7 @@ const isIgnoredMutationTarget = (target: Node): boolean => {
         '.czp-mv-toolbar',
         '.czp-mv-search',
         '.czp-mv-swap-cover',
+        '.czp-mv-sub-cover',
       ].join(','),
     ),
   );

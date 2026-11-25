@@ -23,10 +23,10 @@ html.czp-mv [data-czp-mv-main='true'] {
   box-sizing: border-box;
 }
 
-.czp-mv-swap-cover {
+.czp-mv-swap-cover,
+.czp-mv-sub-cover {
   position: absolute;
   inset: 0;
-  z-index: 5;
   width: 100%;
   height: 100%;
   object-fit: contain;
@@ -36,7 +36,16 @@ html.czp-mv [data-czp-mv-main='true'] {
   transition: opacity 0.18s ease;
 }
 
-.czp-mv-swap-cover.is-fading {
+.czp-mv-swap-cover {
+  z-index: 5;
+}
+
+.czp-mv-sub-cover {
+  z-index: 1;
+}
+
+.czp-mv-swap-cover.is-fading,
+.czp-mv-sub-cover.is-fading {
   opacity: 0;
 }
 
@@ -141,6 +150,7 @@ html.czp-mv [data-czp-mv-main='true'] {
 .czp-mv-overlay {
   position: absolute;
   inset: 0;
+  z-index: 2;
   display: flex;
   flex-direction: column;
   justify-content: space-between;
