@@ -277,3 +277,63 @@ export const searchLiveChannels = async (keyword: string): Promise<LiveSearchCha
     return [];
   }
 };
+
+type FollowingApiRecord = {
+  channelId?: unknown;
+  channelName?: unknown;
+  channelImageUrl?: unknown;
+  openLive?: unknown;
+  channel?: { channelId?: unknown; channelName?: unknown; channelImageUrl?: unknown };
+  streamer?: { channelId?: unknown; channelName?: unknown; channelImageUrl?: unknown; openLive?: unknown };
+  liveInfo?: { status?: unknown };
+  live?: { status?: unknown };
+};
+
+/**
+ * 로그인된 사용자의 팔로잉 생방송 목록 전체를 API 로 조회한다. (파티/더보기 접힘 방송 포함)
+ * API 조회에 실패하면 null 을 반환해 호출 측이 사이드바 DOM 폴백을 유지할 수 있게 한다.
+ */
+export const fetchFollowingLiveChannels = async (): Promise<LiveSearchChannel[] | null> => {
+  try {
+    const res = await fetch('https://api.chzzk.naver.com/service/v1/channels/followings/live', {
+      credentials: 'include',
+    });
+    if (!res.ok) return null;
+
+    const data = await res.json();
+    const list: unknown = data?.content?.followingList;
+    if (!Array.isArray(list)) return null;
+
+    const seen = new Set<string>();
+    const results: LiveSearchChannel[] = [];
+
+    for (const raw of list) {
+      const item = raw as FollowingApiRecord | null;
+      if (!item) continue;
+
+      const status = item.liveInfo?.status ?? item.live?.status;
+      if (item.streamer?.openLive === false || item.openLive === false || status === 'CLOSE' || status === 'CLOSED') {
+        continue;
+      }
+
+      const streamer = item.channel ?? item.streamer ?? item;
+      const rawId = item.channelId ?? streamer.channelId;
+      const channelId = typeof rawId === 'string' ? rawId.trim().toLowerCase() : '';
+      if (!channelId || seen.has(channelId)) continue;
+
+      const rawName = streamer.channelName ?? item.channelName;
+      const channelName = typeof rawName === 'string' ? rawName.trim() : '';
+      if (!channelName) continue;
+
+      const rawImage = streamer.channelImageUrl ?? item.channelImageUrl;
+      const channelImageUrl = typeof rawImage === 'string' ? rawImage.trim() : '';
+
+      seen.add(channelId);
+      results.push({ channelId, channelName, channelImageUrl });
+    }
+
+    return results;
+  } catch {
+    return null;
+  }
+};

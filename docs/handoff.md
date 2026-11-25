@@ -10,7 +10,7 @@
 
 - **프로젝트**: 치지직 플러스(`cheese-plus`) 개인 포크 (**비배포·개인용**)
 - **저장소**: `https://github.com/Yeonjaewoo/chzzk-plus-personal` (private)
-- **기준/현재 버전**: 업스트림 v2.0.8 → **현재 v2.10.2** (멀티뷰 `+` 추가 목록 팔로잉 전용 필터링 및 닉네임 `LIVE` 오탐 수정)
+- **기준/현재 버전**: 업스트림 v2.0.8 → **현재 v2.10.3** (멀티뷰 `+` 팔로잉 API/파티 방송 조회 및 타 방송 이동 시 화면 가림 버그 수정)
 - **외부 참조**: `reference/` 폴더에 4대 참조군(올인원 1.5.1, 리뉴얼 1.0.0, 라이트 `reference/lite/`, 커스텀 `reference/custom/`) 코드 보관 중 (.gitignore)
 
 ---
@@ -80,7 +80,8 @@
 | **v2.9.19** | - | 설정 화면 4대 카테고리 통합 및 아코디언 수납: 8개 분산 탭을 [시청 · 플레이어], [화면 · 사이드바], [채팅], [최적화 · 채널]로 통합 재배치, 11개 세부 슬라이더(사운드 컴프레서/비디오 필터) 및 채팅 제거 요소를 접이식 아코디언으로 수납하여 설정 복잡도 대폭 완화 |
 | **v2.10.0** | `9e50deb` | 멀티뷰(메인 1 + 사이드 서브 3/5/7) 및 더블클릭 주 채널 전환 구현: `src/feature/multiview.ts` 및 `src/utils/multiviewLayout.ts` 추가, 사이드바 드래그·검색 추가, 서브 칸 `hls.js` 경량 재생 및 `stream.ts` p2pPath GRID 우회 연동, 더블클릭 시 메인 맞교환 + SPA(`pushState`/`popstate`) 소리·채팅 동시 전환 |
 | **v2.10.1** | `4726aab` | 멀티뷰 3대 버그 수정: 토글 버튼 `title` 제거 및 PZP 네이티브 `.pzp-pc-setting-button` + `.pzp-button__tooltip` 규격 일치로 툴팁·자동숨김 통일, `1+3`↔`1+5`/`1+7` 배치 변경 시 새 `.czp-mv-empty`가 기존 `.czp-mv-cell`을 덮지 않도록 `z-index` 분리(`empty: 1`, `cell: 2`, `main: 3`) 및 `insertBefore` DOM 순서 보정 |
-| **v2.10.2** | - | 멀티뷰 `+` 채널 추가 목록 보정: 팔로잉 목록 내 생방송 중인 채널만 추출(`findFollowingNav`, `getFollowingChannelItems`)하도록 제한하고, 프로필 위 `LIVE` 배지 `<span>` 대신 `[class*="_name_"]`에서 실제 스트리머 닉네임을 읽도록 수정 |
+| **v2.10.2** | `fecb93a` | 멀티뷰 `+` 채널 추가 목록 보정: 팔로잉 목록 내 생방송 중인 채널만 추출(`findFollowingNav`, `getFollowingChannelItems`)하도록 제한하고, 프로필 위 `LIVE` 배지 `<span>` 대신 `[class*="_name_"]`에서 실제 스트리머 닉네임을 읽도록 수정 |
+| **v2.10.3** | - | 멀티뷰 파티 방송 목록 누락 및 타 방송 이동 시 화면 미노출 버그 수정: `+` 목록에서 `followings/live` API(`fetchFollowingLiveChannels`) 병행 조회로 파티(같이 보기)·접힌 팔로잉 방송까지 누락 없이 표시, `content.tsx`에 Navigation API(`navigatesuccess`)·`reconcile()` URL 변경 감지 및 `reconcileMultiview()` 분리 호스트 자동 종료 가드 추가 |
 
 ---
 

@@ -49,6 +49,7 @@ import {
   exitMultiview,
   mountMultiviewToggleButton,
   MULTIVIEW_TOGGLE_BTN_ID,
+  reconcileMultiview,
 } from '../src/feature/multiview';
 
 const CHANNEL_MAIN = 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa';
@@ -160,12 +161,18 @@ describe('multiview pure layout and helpers', () => {
                 <div class="navigator_name_1"><span class="navigator_text_1">오프라인C</span></div>
               </a>
             </li>
+            <li>
+              <a href="/live/${idPartner}">
+                <div class="navigator_profile_1"><span class="party_badge">파티</span></div>
+                <div class="navigator_name_1"><span class="navigator_text_1">파티스트리머</span></div>
+              </a>
+            </li>
           </ul>
         </nav>
         <nav aria-label="파트너 스트리머">
           <ul>
             <li>
-              <a href="/live/${idPartner}">
+              <a href="/live/55555555555555555555555555555555">
                 <div class="navigator_profile_1"><img src="https://img.example.com/p.png" /><span>LIVE</span></div>
                 <div class="navigator_name_1"><span class="navigator_text_1">파트너D</span></div>
               </a>
@@ -178,6 +185,7 @@ describe('multiview pure layout and helpers', () => {
     const list = readSidebarLiveChannels(new Set([id1]));
     expect(list).toEqual([
       { channelId: id2, channelName: '스트리머B', channelImageUrl: 'https://img.example.com/2.png' },
+      { channelId: idPartner, channelName: '파티스트리머', channelImageUrl: '' },
     ]);
     document.body.innerHTML = '';
   });
@@ -348,6 +356,31 @@ describe('multiview DOM lifecycle and double-click main swap', () => {
         expect(emptyEl.compareDocumentPosition(cellEl) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
       }
     }
+
+    fetchMock.mockRestore();
+  });
+
+  it('멀티뷰 시청 중 다른 방송으로 수동 이동하거나 호스트가 DOM에서 분리되면 멀티뷰를 자동 종료한다', async () => {
+    const fetchMock = mockLiveDetailFetch();
+    await addSubChannel(CHANNEL_SUB1);
+    expect(__getMultiviewStateForTest().active).toBe(true);
+    expect(document.documentElement.classList.contains('czp-mv')).toBe(true);
+
+    // 1) 사이드바 클릭 등으로 URL 이 다른 방송으로 바뀐 경우
+    window.history.replaceState(null, '', `/live/${CHANNEL_SUB2}`);
+    reconcileMultiview();
+    expect(__getMultiviewStateForTest().active).toBe(false);
+    expect(document.documentElement.classList.contains('czp-mv')).toBe(false);
+    expect(hlsInstances[0].destroy).toHaveBeenCalledTimes(1);
+
+    // 2) URL 은 같더라도 React 리렌더로 기존 호스트가 DOM 에서 떨어져 나간 경우
+    setupLiveDom(CHANNEL_MAIN);
+    await addSubChannel(CHANNEL_SUB1);
+    expect(__getMultiviewStateForTest().active).toBe(true);
+    document.getElementById('mv-host-wrap')?.remove();
+    reconcileMultiview();
+    expect(__getMultiviewStateForTest().active).toBe(false);
+    expect(document.documentElement.classList.contains('czp-mv')).toBe(false);
 
     fetchMock.mockRestore();
   });

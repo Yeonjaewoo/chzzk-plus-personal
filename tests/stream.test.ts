@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import {
   calculatePreviewPosition,
   directUrlFromP2pPath,
+  fetchFollowingLiveChannels,
   formatUptime,
   getHlsUrl,
   getLiveDetail,
@@ -216,6 +217,52 @@ describe('GRID(P2P) p2pPath 직결 CDN 복호화 및 우회', () => {
     expect(detail.hlsUrl).toBe('https://livecloud.pstatic.net/direct/1080p.m3u8');
     expect(detail.channelName).toBe('테스트채널');
     expect(detail.status).toBe('OPEN');
+    fetchMock.mockRestore();
+  });
+
+  it('fetchFollowingLiveChannels 가 파티 방송을 포함한 팔로잉 생방송 목록을 반환하고 종료된 방송은 제외한다', async () => {
+    const mockRes = {
+      content: {
+        followingList: [
+          {
+            channelId: 'AAAA1111AAAA1111AAAA1111AAAA1111',
+            channel: { channelName: '파티방송', channelImageUrl: 'https://img.example.com/p.png' },
+            liveInfo: { status: 'OPEN', watchParty: { partyId: 'wp-1' } },
+          },
+          {
+            channelId: 'bbbb2222bbbb2222bbbb2222bbbb2222',
+            streamer: { channelName: '종료방송', openLive: false },
+            liveInfo: { status: 'CLOSE' },
+          },
+        ],
+      },
+    };
+
+    const fetchMock = vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce({
+      ok: true,
+      json: async () => mockRes,
+    } as unknown as Response);
+
+    const list = await fetchFollowingLiveChannels();
+    expect(fetchMock).toHaveBeenCalledWith('https://api.chzzk.naver.com/service/v1/channels/followings/live', {
+      credentials: 'include',
+    });
+    expect(list).toEqual([
+      {
+        channelId: 'aaaa1111aaaa1111aaaa1111aaaa1111',
+        channelName: '파티방송',
+        channelImageUrl: 'https://img.example.com/p.png',
+      },
+    ]);
+    fetchMock.mockRestore();
+  });
+
+  it('fetchFollowingLiveChannels 실패 시 null 을 반환한다', async () => {
+    const fetchMock = vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce({
+      ok: false,
+    } as unknown as Response);
+
+    expect(await fetchFollowingLiveChannels()).toBeNull();
     fetchMock.mockRestore();
   });
 });

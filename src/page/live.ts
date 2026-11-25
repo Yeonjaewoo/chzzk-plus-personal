@@ -38,7 +38,7 @@ import {
   renderSavedMessages,
 } from '../feature/chatCollector';
 import { startBlindObserver } from '../feature/blindRestore';
-import { mountMultiviewToggleButton } from '../feature/multiview';
+import { mountMultiviewToggleButton, reconcileMultiview } from '../feature/multiview';
 
 const FAVORITE_ROOT_ID = 'chzzk-plus-favorite-btn';
 type ReactComponent = () => JSX.Element;
@@ -127,6 +127,7 @@ const removeFavoriteButton = (): void => {
 };
 
 export const editLivePage = async () => {
+  reconcileMultiview();
   if (!isLivePage()) return;
 
   // Live 페이지 인데, 생방송 중이 아님.

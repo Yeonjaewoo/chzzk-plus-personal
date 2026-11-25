@@ -25,7 +25,7 @@ import { getChannelIDByUrl } from '../utils/channel';
 import { logWarning } from '../utils/log';
 import { computeMultiviewSlots, pickSubHlsLevel, readSidebarLiveChannels, type MultiviewSlotCoord } from '../utils/multiviewLayout';
 import { isLivePage } from '../utils/page';
-import { getLiveDetail, searchLiveChannels, type LiveSearchChannel } from '../utils/stream';
+import { fetchFollowingLiveChannels, getLiveDetail, searchLiveChannels, type LiveSearchChannel } from '../utils/stream';
 import './multiview.css';
 
 export const MULTIVIEW_TOGGLE_BTN_ID = 'czp-mv-toggle-btn';
@@ -324,9 +324,21 @@ const openSearchPopover = (pos: number): void => {
     return set;
   };
 
-  // 초기에는 팔로잉 목록에서 방송 중인 채널 바로 표시
+  const refreshFollowingResults = (): void => {
+    const seq = ++state.seq;
+    void fetchFollowingLiveChannels().then(apiList => {
+      if (activeSearch !== state || state.seq !== seq || input.value.trim() !== '') return;
+      if (apiList === null) return;
+      const exclude = getExcludeSet();
+      const filtered = apiList.filter(ch => !exclude.has(ch.channelId.toLowerCase()));
+      renderResults(filtered, filtered.length === 0 ? '방송 중인 팔로잉 채널이 없습니다' : undefined);
+    });
+  };
+
+  // 초기에는 사이드바 DOM 목록을 즉시 보여주고, 곧바로 팔로잉 API(파티·접힌 채널 포함)로 갱신
   const initial = readSidebarLiveChannels(getExcludeSet());
-  renderResults(initial, initial.length === 0 ? '방송 중인 팔로잉 채널이 없습니다' : undefined);
+  renderResults(initial, initial.length === 0 ? '방송 중인 팔로잉 채널을 불러오는 중...' : undefined);
+  refreshFollowingResults();
 
   document.addEventListener('mousedown', outsideHandler, true);
 
@@ -336,6 +348,7 @@ const openSearchPopover = (pos: number): void => {
     if (!keyword) {
       const sidebarList = readSidebarLiveChannels(getExcludeSet());
       renderResults(sidebarList, sidebarList.length === 0 ? '방송 중인 팔로잉 채널이 없습니다' : undefined);
+      refreshFollowingResults();
       return;
     }
 
@@ -1011,7 +1024,7 @@ export const mountMultiviewToggleButton = (parent: Element | null, featureEnable
   updateToggleButtonState();
 };
 
-export const onMultiviewRouteChange = (): void => {
+export const reconcileMultiview = (): void => {
   if (!activeHost) return;
   if (!isLivePage()) {
     exitMultiview();
@@ -1020,7 +1033,15 @@ export const onMultiviewRouteChange = (): void => {
   const currentId = getCurrentMainChannelId();
   if (currentId && currentId !== expectedMainChannelId && currentId !== mainChannelId) {
     exitMultiview();
+    return;
   }
+  if (!isSwapping && (!activeHost.host.isConnected || !activeHost.main.isConnected)) {
+    exitMultiview();
+  }
+};
+
+export const onMultiviewRouteChange = (): void => {
+  reconcileMultiview();
 };
 
 export const initMultiview = (): void => {

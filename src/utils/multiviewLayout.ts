@@ -121,7 +121,8 @@ export const readSidebarLiveChannels = (excludeIds: ReadonlySet<string>): LiveSe
   const results: LiveSearchChannel[] = [];
 
   for (const li of getFollowingChannelItems(followingNav)) {
-    if (!isFollowingItemLive(li)) continue;
+    const isParty = Boolean(li.querySelector('[class*="party"]')) || (li.textContent ?? '').includes('파티');
+    if (!isFollowingItemLive(li) && !isParty) continue;
 
     const anchor = li.querySelector<HTMLAnchorElement>('a[href]');
     const href = anchor?.getAttribute('href') ?? '';

@@ -81,9 +81,24 @@ const notifyContentReady = () => {
 const RECONCILE_THROTTLE = 250;
 let lastReconcileAt = 0;
 let reconcileTimer: number | null = null;
+let lastRouteUrl = location.href;
+
+const handleRouteChange = () => {
+  if (location.href === lastRouteUrl) return;
+  lastRouteUrl = location.href;
+  // 새 페이지 플레이어가 초기화되기 전에 시작 화질 저장값을 갱신한다.
+  syncQualityFix();
+  // 비라이브 페이지 진입 시 스크롤 잠금 즉시 해제
+  refreshScrollRestore();
+  // 비라이브 이동 또는 다른 채널 수동 이동 시 멀티뷰 정리
+  onMultiviewRouteChange();
+  // 새 페이지 DOM 은 시간차로 그려지지만, self-healing 옵저버가 등장하는 대로 잡아준다.
+  scheduleReconcile();
+};
 
 const reconcile = () => {
   lastReconcileAt = Date.now();
+  handleRouteChange();
   applyPageEdits();
 };
 
@@ -149,23 +164,8 @@ function installDocumentLayoutObserver() {
 }
 
 const installRouteChangeObserver = () => {
-  let lastUrl = location.href;
-
-  const handleRouteChange = () => {
-    if (location.href === lastUrl) return;
-    lastUrl = location.href;
-    // 새 페이지 플레이어가 초기화되기 전에 시작 화질 저장값을 갱신한다.
-    syncQualityFix();
-    // 비라이브 페이지 진입 시 스크롤 잠금 즉시 해제
-    refreshScrollRestore();
-    // 비라이브 이동 또는 다른 채널 수동 이동 시 멀티뷰 정리
-    onMultiviewRouteChange();
-    // 새 페이지 DOM 은 시간차로 그려지지만, self-healing 옵저버가 등장하는 대로 잡아준다.
-    scheduleReconcile();
-  };
-
-  // 치지직은 React Router(history API) 로 페이지를 전환하므로 pushState/replaceState 후킹으로
-  // SPA 내비게이션을 잡는다.
+  // 치지직은 React Router(history API) 로 페이지를 전환하므로 pushState/replaceState 후킹과
+  // 크로미움 Navigation API(MAIN world SPA 전환 포함)로 내비게이션을 잡는다.
   const originalPushState = history.pushState;
   history.pushState = function (...args: Parameters<History['pushState']>) {
     const result = originalPushState.apply(this, args);
@@ -180,6 +180,8 @@ const installRouteChangeObserver = () => {
     return result;
   };
 
+  const navApi = (window as unknown as { navigation?: EventTarget }).navigation;
+  navApi?.addEventListener('navigatesuccess', handleRouteChange);
   window.addEventListener('popstate', handleRouteChange);
   window.addEventListener('hashchange', handleRouteChange);
 };
