@@ -72,6 +72,10 @@ let expectedMainChannelId: string | null = null;
 let isSwapping = false;
 let swapTimer: number | null = null;
 let swapLoadListener: ((e: Event) => void) | null = null;
+let swapDomObserver: MutationObserver | null = null;
+let swapCoverEl: HTMLImageElement | null = null;
+let swapCoverTimer: number | null = null;
+let swapReadyListener: ((e: Event) => void) | null = null;
 let mvSessionSeq = 0;
 
 const cells = new Map<number, SubCellEntry>();
@@ -446,6 +450,58 @@ const applyGridSizeChange = (nextSize: MultiviewGridSize): void => {
   });
 };
 
+const clearSwapCover = (): void => {
+  if (swapCoverTimer !== null) {
+    window.clearTimeout(swapCoverTimer);
+    swapCoverTimer = null;
+  }
+  if (swapReadyListener) {
+    document.removeEventListener('loadeddata', swapReadyListener, true);
+    document.removeEventListener('canplay', swapReadyListener, true);
+    document.removeEventListener('playing', swapReadyListener, true);
+    swapReadyListener = null;
+  }
+  swapCoverEl?.remove();
+  swapCoverEl = null;
+};
+
+const fadeOutSwapCover = (): void => {
+  if (!swapCoverEl) {
+    clearSwapCover();
+    return;
+  }
+  if (swapReadyListener) {
+    document.removeEventListener('loadeddata', swapReadyListener, true);
+    document.removeEventListener('canplay', swapReadyListener, true);
+    document.removeEventListener('playing', swapReadyListener, true);
+    swapReadyListener = null;
+  }
+  if (swapCoverTimer !== null) {
+    window.clearTimeout(swapCoverTimer);
+    swapCoverTimer = null;
+  }
+  const cover = swapCoverEl;
+  cover.classList.add('is-fading');
+  swapCoverTimer = window.setTimeout(() => {
+    if (swapCoverEl === cover) clearSwapCover();
+  }, 200);
+};
+
+const captureVideoSnapshot = (video: HTMLVideoElement | null): string => {
+  if (!video || video.videoWidth <= 0 || video.videoHeight <= 0) return '';
+  try {
+    const canvas = document.createElement('canvas');
+    canvas.width = video.videoWidth;
+    canvas.height = video.videoHeight;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return '';
+    ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+    return canvas.toDataURL('image/jpeg', 0.85);
+  } catch {
+    return '';
+  }
+};
+
 const clearSwapListeners = (): void => {
   if (swapTimer !== null) {
     window.clearTimeout(swapTimer);
@@ -455,6 +511,9 @@ const clearSwapListeners = (): void => {
     document.removeEventListener('loadstart', swapLoadListener, true);
     swapLoadListener = null;
   }
+  swapDomObserver?.disconnect();
+  swapDomObserver = null;
+  document.documentElement.classList.remove('czp-mv-swapping');
 };
 
 const reattachHost = (nextHost: MultiviewHost): void => {
@@ -475,6 +534,7 @@ const reattachHost = (nextHost: MultiviewHost): void => {
     entry.video.play().catch(() => {});
   }
   if (toolbarEl) nextHost.host.appendChild(toolbarEl);
+  if (swapCoverEl) nextHost.main.appendChild(swapCoverEl);
 };
 
 export const swapWithMain = (cellPos: number): void => {
@@ -484,9 +544,36 @@ export const swapWithMain = (cellPos: number): void => {
   if (!targetCell || !prevMainId || targetCell.id === prevMainId) return;
 
   isSwapping = true;
+  document.documentElement.classList.add('czp-mv-swapping');
+  clearSwapCover();
   const targetId = targetCell.id;
   expectedMainChannelId = targetId;
   const sessionAtStart = mvSessionSeq;
+
+  const targetSnapshot = captureVideoSnapshot(targetCell.video);
+  const mainSnapshot = captureVideoSnapshot(document.querySelector<HTMLVideoElement>(WEBPLAYER_VIDEO));
+
+  if (targetSnapshot) {
+    const cover = document.createElement('img');
+    cover.className = 'czp-mv-swap-cover';
+    cover.alt = '';
+    cover.src = targetSnapshot;
+    activeHost.main.appendChild(cover);
+    swapCoverEl = cover;
+  }
+
+  // SPA 라우터가 host/main DOM 을 교체하는 즉시 서브 셀·스냅샷 커버를 새 컨테이너로 무손실 이동해 깜빡임을 차단한다.
+  const layoutMain = document.querySelector('#layout-body main');
+  if (layoutMain && typeof MutationObserver !== 'undefined') {
+    swapDomObserver = new MutationObserver(() => {
+      if (!isSwapping || sessionAtStart !== mvSessionSeq || !activeHost) return;
+      const nextHost = findMultiviewHost();
+      if (nextHost && (nextHost.host !== activeHost.host || nextHost.main !== activeHost.main)) {
+        reattachHost(nextHost);
+      }
+    });
+    swapDomObserver.observe(layoutMain, { childList: true, subtree: true });
+  }
 
   let finished = false;
   const finalizeSwap = (): void => {
@@ -495,10 +582,14 @@ export const swapWithMain = (cellPos: number): void => {
     clearSwapListeners();
     isSwapping = false;
 
-    if (sessionAtStart !== mvSessionSeq || !activeHost) return;
+    if (sessionAtStart !== mvSessionSeq || !activeHost) {
+      clearSwapCover();
+      return;
+    }
 
     const nextHost = findMultiviewHost();
     if (!nextHost) {
+      clearSwapCover();
       exitMultiview();
       return;
     }
@@ -509,7 +600,25 @@ export const swapWithMain = (cellPos: number): void => {
     }
 
     removeSubCell(cellPos, true);
-    void addSubChannel(prevMainId, cellPos, { startMuted: true });
+    void addSubChannel(prevMainId, cellPos, { startMuted: true, poster: mainSnapshot });
+
+    if (swapCoverEl) {
+      const mainVideo = document.querySelector<HTMLVideoElement>(WEBPLAYER_VIDEO);
+      if (mainVideo && mainVideo.readyState >= 2) {
+        fadeOutSwapCover();
+      } else {
+        swapReadyListener = (e: Event) => {
+          const el = e.target as Element | null;
+          if (el?.matches?.(WEBPLAYER_VIDEO)) {
+            fadeOutSwapCover();
+          }
+        };
+        document.addEventListener('loadeddata', swapReadyListener, true);
+        document.addEventListener('canplay', swapReadyListener, true);
+        document.addEventListener('playing', swapReadyListener, true);
+        swapCoverTimer = window.setTimeout(fadeOutSwapCover, 1500);
+      }
+    }
   };
 
   swapLoadListener = (e: Event) => {
@@ -611,6 +720,7 @@ export const enterMultiview = (): boolean => {
 export const exitMultiview = (): void => {
   mvSessionSeq += 1;
   clearSwapListeners();
+  clearSwapCover();
   isSwapping = false;
   expectedMainChannelId = null;
   mainChannelId = null;
@@ -660,7 +770,7 @@ export const toggleMultiview = (): void => {
 export const addSubChannel = async (
   rawChannelId: string,
   preferredPos?: number,
-  options?: { startMuted?: boolean },
+  options?: { startMuted?: boolean; poster?: string },
 ): Promise<boolean> => {
   const channelId = rawChannelId.toLowerCase();
   if (!enabled || !channelId) return false;
@@ -694,6 +804,7 @@ export const addSubChannel = async (
   video.playsInline = true;
   video.autoplay = true;
   video.disablePictureInPicture = true;
+  if (options?.poster) video.poster = options.poster;
 
   const initialVol = options?.startMuted ? 0 : getSavedVolume(channelId);
   video.volume = initialVol;

@@ -6,8 +6,8 @@ html.czp-mv [data-czp-mv-host='true'] {
   overflow: visible;
 }
 
-html.czp-mv #layout-body main > :not(:has([data-czp-mv-host='true'])),
-html.czp-mv [data-czp-mv-host='true'] ~ * {
+html.czp-mv:not(.czp-mv-swapping) #layout-body main > :not(:has([data-czp-mv-host='true'])),
+html.czp-mv:not(.czp-mv-swapping) [data-czp-mv-host='true'] ~ * {
   display: none !important;
 }
 
@@ -21,6 +21,23 @@ html.czp-mv [data-czp-mv-main='true'] {
   height: calc(100% * (var(--czp-mv-n) - 1) / var(--czp-mv-n));
   box-shadow: inset 0 0 0 2px #00ffa3;
   box-sizing: border-box;
+}
+
+.czp-mv-swap-cover {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  background: #000;
+  pointer-events: none;
+  opacity: 1;
+  transition: opacity 0.18s ease;
+}
+
+.czp-mv-swap-cover.is-fading {
+  opacity: 0;
 }
 
 .czp-mv-cell,

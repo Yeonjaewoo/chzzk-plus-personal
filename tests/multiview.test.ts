@@ -384,4 +384,49 @@ describe('multiview DOM lifecycle and double-click main swap', () => {
 
     fetchMock.mockRestore();
   });
+
+  it('더블클릭 전환 중 스냅샷 커버가 표시되었다가 loadeddata 이후 페이드아웃·제거되고 새 호스트에도 재부착된다', async () => {
+    const fetchMock = mockLiveDetailFetch();
+    await addSubChannel(CHANNEL_SUB1);
+
+    const cell = document.querySelector<HTMLElement>('.czp-mv-cell')!;
+    const subVideo = cell.querySelector<HTMLVideoElement>('video')!;
+    Object.defineProperty(subVideo, 'videoWidth', { configurable: true, value: 640 });
+    Object.defineProperty(subVideo, 'videoHeight', { configurable: true, value: 360 });
+
+    const origCreateElement = document.createElement.bind(document);
+    vi.spyOn(document, 'createElement').mockImplementation((tagName: string) => {
+      const el = origCreateElement(tagName);
+      if (tagName.toLowerCase() === 'canvas') {
+        (el as HTMLCanvasElement).getContext = vi.fn(() => ({ drawImage: vi.fn() })) as unknown as HTMLCanvasElement['getContext'];
+        (el as HTMLCanvasElement).toDataURL = vi.fn(() => 'data:image/jpeg;base64,MOCK');
+      }
+      return el;
+    });
+
+    vi.spyOn(window, 'requestAnimationFrame').mockImplementation(cb => {
+      cb(0);
+      return 1;
+    });
+
+    cell.dispatchEvent(new MouseEvent('dblclick', { bubbles: true }));
+    expect(document.documentElement.classList.contains('czp-mv-swapping')).toBe(true);
+    const cover = document.querySelector<HTMLImageElement>('.czp-mv-swap-cover');
+    expect(cover).not.toBeNull();
+    expect(cover?.src).toContain('data:image/jpeg;base64,MOCK');
+
+    // loadstart 후 loadeddata 발생 → 커버 페이드아웃 시작
+    const mainVideo = document.querySelector<HTMLVideoElement>('.webplayer-internal-video')!;
+    mainVideo.dispatchEvent(new Event('loadstart', { bubbles: true }));
+    expect(document.documentElement.classList.contains('czp-mv-swapping')).toBe(false);
+
+    mainVideo.dispatchEvent(new Event('loadeddata', { bubbles: true }));
+    expect(document.querySelector('.czp-mv-swap-cover')?.classList.contains('is-fading')).toBe(true);
+
+    await vi.waitFor(() => {
+      expect(__getMultiviewStateForTest().mainChannelId).toBe(CHANNEL_SUB1);
+    });
+
+    fetchMock.mockRestore();
+  });
 });
