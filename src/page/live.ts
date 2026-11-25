@@ -18,6 +18,7 @@ import {
   FAVORITE_ENABLE,
   RECORD_ENABLE,
   CAPTURE_ENABLE,
+  MULTIVIEW_ENABLE,
 } from '../constants/storage';
 import MessageStorageButton from '../components/button/MessageStorageButton/MessageStorageButton';
 import { traceOpenLive } from '../utils/trace';
@@ -37,6 +38,7 @@ import {
   renderSavedMessages,
 } from '../feature/chatCollector';
 import { startBlindObserver } from '../feature/blindRestore';
+import { mountMultiviewToggleButton } from '../feature/multiview';
 
 const FAVORITE_ROOT_ID = 'chzzk-plus-favorite-btn';
 type ReactComponent = () => JSX.Element;
@@ -217,6 +219,7 @@ export const editLivePage = async () => {
       FAVORITE_ENABLE,
       RECORD_ENABLE,
       CAPTURE_ENABLE,
+      MULTIVIEW_ENABLE,
     ],
     res => {
       if (res[CHAT_STORAGE_ENABLE]) {
@@ -257,6 +260,10 @@ export const editLivePage = async () => {
         record: Boolean(res[RECORD_ENABLE]),
         capture: Boolean(res[CAPTURE_ENABLE]),
       });
+      // Feat: 멀티뷰 토글 버튼 =============================================================
+      if ($btn_list) {
+        mountMultiviewToggleButton($btn_list, res[MULTIVIEW_ENABLE] !== false);
+      }
       // Feat: 자동 넓은 화면 활성화 =========================================================
       // 임시 비활성화 (설정에서도 disabled 처리)
       // if (res[AUTO_WIDE_MODE]) {

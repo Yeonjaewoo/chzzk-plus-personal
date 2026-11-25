@@ -228,3 +228,33 @@ export const LAYOUT_HIDE_CHEESE = 'czp-layout-hide-cheese';
 export const LAYOUT_HIDE_CHEATKEY = 'czp-layout-hide-cheatkey';
 export const LAYOUT_HIDE_HOME_RECOMMEND = 'czp-layout-hide-home-recommend';
 export const NOTICE_ICON_ENABLE = 'czp-notice-icon-enable';
+
+// 멀티뷰 (메인 1 + 사이드 서브 3/5/7)
+export const MULTIVIEW_ENABLE = 'czp-multiview-enable';
+export const MULTIVIEW_GRID_SIZE = 'czp-multiview-grid';
+export type MultiviewGridSize = 2 | 3 | 4;
+export const MULTIVIEW_GRID_SIZE_DEFAULT: MultiviewGridSize = 2;
+export const MULTIVIEW_GRID_OPTIONS: { name: string; value: string }[] = [
+  { name: '메인 1 + 서브 3 (4칸)', value: '2' },
+  { name: '메인 1 + 서브 5 (6칸)', value: '3' },
+  { name: '메인 1 + 서브 7 (8칸)', value: '4' },
+];
+export const normalizeMultiviewGridSize = (value: unknown): MultiviewGridSize => {
+  const num = typeof value === 'number' ? value : Number(value);
+  return num === 2 || num === 3 || num === 4 ? num : MULTIVIEW_GRID_SIZE_DEFAULT;
+};
+
+export const MULTIVIEW_SUB_QUALITY = 'czp-multiview-sub-quality';
+export type MultiviewSubQuality = 'auto' | '360' | '480' | '720' | '1080';
+export const MULTIVIEW_SUB_QUALITY_DEFAULT: MultiviewSubQuality = 'auto';
+export const MULTIVIEW_SUB_QUALITY_OPTIONS: { name: string; value: MultiviewSubQuality }[] = [
+  { name: '자동 (창 크기 맞춤)', value: 'auto' },
+  { name: '360p (저부하)', value: '360' },
+  { name: '480p', value: '480' },
+  { name: '720p', value: '720' },
+  { name: '1080p (원본)', value: '1080' },
+];
+export const normalizeMultiviewSubQuality = (value: unknown): MultiviewSubQuality =>
+  value === 'auto' || value === '360' || value === '480' || value === '720' || value === '1080'
+    ? value
+    : MULTIVIEW_SUB_QUALITY_DEFAULT;

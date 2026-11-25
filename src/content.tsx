@@ -25,6 +25,7 @@ import { initLayoutCleanup } from './feature/layoutCleanup';
 import { initChatCollector } from './feature/chatCollector';
 import { initBlindRestore } from './feature/blindRestore';
 import { initScrollRestore, refreshScrollRestore } from './feature/scrollRestore';
+import { initMultiview, onMultiviewRouteChange } from './feature/multiview';
 
 /**
  * MAIN world(페이지 컨텍스트)에서 동작하는 inject.js 를 주입한다.
@@ -120,6 +121,11 @@ const isIgnoredMutationTarget = (target: Node): boolean => {
         '#czp-collector-panel',
         '#czp-collector-header-btn-wrap',
         '.czp-collector-panel',
+        '#czp-mv-toggle-btn',
+        '.czp-mv-cell',
+        '.czp-mv-empty',
+        '.czp-mv-toolbar',
+        '.czp-mv-search',
       ].join(','),
     ),
   );
@@ -152,6 +158,8 @@ const installRouteChangeObserver = () => {
     syncQualityFix();
     // 비라이브 페이지 진입 시 스크롤 잠금 즉시 해제
     refreshScrollRestore();
+    // 비라이브 이동 또는 다른 채널 수동 이동 시 멀티뷰 정리
+    onMultiviewRouteChange();
     // 새 페이지 DOM 은 시간차로 그려지지만, self-healing 옵저버가 등장하는 대로 잡아준다.
     scheduleReconcile();
   };
@@ -238,6 +246,7 @@ function installChildStyleObserver($layout: HTMLElement) {
   initChatCollector();
   initBlindRestore();
   initScrollRestore();
+  initMultiview();
   installRouteChangeObserver();
   installDocumentLayoutObserver();
   notifyContentReady();

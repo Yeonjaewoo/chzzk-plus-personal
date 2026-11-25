@@ -63,6 +63,11 @@ import {
   GUARD_ENALBE,
   MESSAGE_PIN_ENABLE,
   MESSAGE_PIN_USERS,
+  MULTIVIEW_ENABLE,
+  MULTIVIEW_GRID_OPTIONS,
+  MULTIVIEW_GRID_SIZE,
+  MULTIVIEW_SUB_QUALITY,
+  MULTIVIEW_SUB_QUALITY_OPTIONS,
   ONLIVE_REFRESH,
   PIP_BUTTON,
   POWER_COLLECT_ENABLE,
@@ -316,6 +321,26 @@ function App({ showSidePanelButton = false }: AppProps) {
               <div className="menu">
                 <p className="menu-title">스크린샷 저장 방식</p>
                 <p className="menu-desc">클립보드는 붙여넣기로 바로 사용</p>
+              </div>
+            </Select>
+
+            <Checkbox id={MULTIVIEW_ENABLE}>
+              <div className="menu">
+                <p className="menu-title">멀티뷰 (메인 1 + 사이드)</p>
+                <p className="menu-desc">플레이어 버튼 또는 사이드바 드래그로 동시 시청 · 서브 화면 더블클릭으로 소리/채팅 메인 전환</p>
+              </div>
+            </Checkbox>
+
+            <Select id={MULTIVIEW_GRID_SIZE} options={MULTIVIEW_GRID_OPTIONS} className="depth-2">
+              <div className="menu">
+                <p className="menu-title">멀티뷰 기본 배치</p>
+              </div>
+            </Select>
+
+            <Select id={MULTIVIEW_SUB_QUALITY} options={MULTIVIEW_SUB_QUALITY_OPTIONS} className="depth-2 depth-last">
+              <div className="menu">
+                <p className="menu-title">서브 화면 기본 화질</p>
+                <p className="menu-desc">낮은 화질일수록 CPU·메모리 사용량이 줄어듭니다</p>
               </div>
             </Select>
           </div>

@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import {
   calculatePreviewPosition,
+  directUrlFromP2pPath,
   formatUptime,
   getHlsUrl,
   getLiveDetail,
@@ -164,5 +165,57 @@ describe('calculatePreviewPosition (올인원 뷰포트 짤림 방지 위치 보
     // 앵커 좌측 배치: 600 - 440 - 8 = 152
     expect(pos.left).toBe(152);
     expect(pos.top).toBe(100);
+  });
+});
+
+describe('GRID(P2P) p2pPath 직결 CDN 복호화 및 우회', () => {
+  const toUrlSafeBase64 = (raw: string): string =>
+    Buffer.from(raw, 'utf8').toString('base64').replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+
+  it('p2pPath 의 cdn_url 을 디코딩하고 max-bitrate 파라미터를 제거한다', () => {
+    const directUrl = 'https://livecloud.pstatic.net/stream/playlist.m3u8?hd=1&max-bitrate=4000&token=abc';
+    const p2pPath = `p2p://grid?cdn_url=${toUrlSafeBase64(directUrl)}`;
+
+    expect(directUrlFromP2pPath(p2pPath)).toBe('https://livecloud.pstatic.net/stream/playlist.m3u8?hd=1&token=abc');
+  });
+
+  it('신뢰되지 않은 호스트나 비-HTTPS URL 은 거부한다', () => {
+    const evilUrl = 'https://evil.example.com/stream/playlist.m3u8';
+    const httpUrl = 'http://livecloud.pstatic.net/stream/playlist.m3u8';
+    expect(directUrlFromP2pPath(`p2p://grid?cdn_url=${toUrlSafeBase64(evilUrl)}`)).toBeNull();
+    expect(directUrlFromP2pPath(`p2p://grid?cdn_url=${toUrlSafeBase64(httpUrl)}`)).toBeNull();
+  });
+
+  it('getLiveDetail 이 gridBypass 활성 시 p2pPath 직결 주소를 우선 사용한다', async () => {
+    const directUrl = 'https://livecloud.pstatic.net/direct/1080p.m3u8?max-bitrate=2000';
+    const p2pPath = `p2p://grid?cdn_url=${toUrlSafeBase64(directUrl)}`;
+    const mockDetail = {
+      content: {
+        status: 'OPEN',
+        channel: { channelName: '테스트채널' },
+        livePlaybackJson: JSON.stringify({
+          media: [
+            {
+              mediaId: 'LLHLS',
+              protocol: 'HLS',
+              latency: 'lowLatency',
+              path: 'https://low.pstatic.net/480p.m3u8',
+              p2pPath,
+            },
+          ],
+        }),
+      },
+    };
+
+    const fetchMock = vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce({
+      ok: true,
+      json: async () => mockDetail,
+    } as unknown as Response);
+
+    const detail = await getLiveDetail('grid-channel', { gridBypass: true });
+    expect(detail.hlsUrl).toBe('https://livecloud.pstatic.net/direct/1080p.m3u8');
+    expect(detail.channelName).toBe('테스트채널');
+    expect(detail.status).toBe('OPEN');
+    fetchMock.mockRestore();
   });
 });

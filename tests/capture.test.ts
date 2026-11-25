@@ -49,6 +49,14 @@ describe('캡처 대상 선택', () => {
 
     expect(findMainVideo()).toBe(fallback);
   });
+
+  it('멀티뷰 서브 영상(data-czp-mv-video)이 더 큰 해상도여도 메인 플레이어 영상을 우선 선택한다', () => {
+    const subVideo = makeVideo(1920, 1080);
+    subVideo.dataset.czpMvVideo = 'true';
+    const main = makeVideo(1280, 720, 'webplayer-internal-video');
+
+    expect(findMainVideo()).toBe(main);
+  });
 });
 
 describe('스크린샷 저장 방식', () => {

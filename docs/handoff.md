@@ -2,7 +2,7 @@
 
 새 세션이나 새 PC에서 작업할 때 이 파일부터 읽습니다.  
 과거 버전(v2.0 ~ v2.7)의 상세 구현 및 아키텍처 기록은 [`docs/history.md`](file:///Users/choiwoojae/Documents/치지직%20올인원/docs/history.md)에 보관되어 있습니다.  
-최종 갱신: 2026-11-08
+최종 갱신: 2026-11-25
 
 ---
 
@@ -10,7 +10,7 @@
 
 - **프로젝트**: 치지직 플러스(`cheese-plus`) 개인 포크 (**비배포·개인용**)
 - **저장소**: `https://github.com/Yeonjaewoo/chzzk-plus-personal` (private)
-- **기준/현재 버전**: 업스트림 v2.0.8 → **현재 v2.9.19** (설정 화면 4대 카테고리 통합 및 아코디언 수납 개편)
+- **기준/현재 버전**: 업스트림 v2.0.8 → **현재 v2.10.0** (멀티뷰 메인 1 + 사이드 및 더블클릭 주 채널 전환)
 - **외부 참조**: `reference/` 폴더에 4대 참조군(올인원 1.5.1, 리뉴얼 1.0.0, 라이트 `reference/lite/`, 커스텀 `reference/custom/`) 코드 보관 중 (.gitignore)
 
 ---
@@ -78,6 +78,7 @@
 | **v2.9.17** | - | 타임머신 방향키 5초 단일 이동 및 볼륨바 오조작 결함 수정: `public/ad-skip.js` 내 키보드 이벤트 전파 차단(`stopPropagation`/`stopImmediatePropagation`)으로 치지직 기본 단축키 중복 호출(-10초 점프) 방지, 시크바 UI 동기화 대상을 프로그레스바 컨테이너로 엄격 한정하고 볼륨 조절바(`.pzp-pc__volume-slider`, `pzp-ui-slider--volume`) 오조작 원천 방지 |
 | **v2.9.18** | `9bc8ebe` | 방송 간 이동 시 청크리스트 갭 누적 및 0초대 지연시간 버퍼링 결함 수정: streamKey 전체 경로 보존, 연속하지 않는 시퀀스(`startSeq > latestSeq + 1`) 감지 시 저장소 클린 리셋, SPA/히스토리 이동(`popstate`/`pushState`/`replaceState`/`hashchange`) 시 청크 캐시 즉시 비우기, `Object.prototype` 오염 제거 및 `onLive` 판정 임계값 5초 보정 |
 | **v2.9.19** | - | 설정 화면 4대 카테고리 통합 및 아코디언 수납: 8개 분산 탭을 [시청 · 플레이어], [화면 · 사이드바], [채팅], [최적화 · 채널]로 통합 재배치, 11개 세부 슬라이더(사운드 컴프레서/비디오 필터) 및 채팅 제거 요소를 접이식 아코디언으로 수납하여 설정 복잡도 대폭 완화 |
+| **v2.10.0** | - | 멀티뷰(메인 1 + 사이드 서브 3/5/7) 및 더블클릭 주 채널 전환 구현: `src/feature/multiview.ts` 및 `src/utils/multiviewLayout.ts` 추가, 사이드바 드래그·검색 추가, 서브 칸 `hls.js` 경량 재생 및 `stream.ts` p2pPath GRID 우회 연동, 더블클릭 시 메인 맞교환 + SPA(`pushState`/`popstate`) 소리·채팅 동시 전환 |
 
 ---
 

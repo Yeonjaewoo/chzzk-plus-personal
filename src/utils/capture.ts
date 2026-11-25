@@ -9,17 +9,23 @@ import { WEBPLAYER_VIDEO } from '../constants/class';
 export type CapturableVideo = HTMLVideoElement & { captureStream?: () => MediaStream };
 
 /**
- * 화면에서 가장 큰(실제 재생 중인) video 를 고른다.
- * 프리뷰/광고용 video 가 먼저 매칭되는 것을 막기 위함이다.
+ * 화면에서 가장 큰(실제 재생 중인) 메인 video 를 고른다.
+ * 프리뷰/광고/멀티뷰 서브 영상에 캡처가 걸리는 것을 막기 위함이다.
  */
 export const findMainVideo = (): CapturableVideo | null => {
-  const candidates = Array.from(document.querySelectorAll<CapturableVideo>(`${WEBPLAYER_VIDEO}, video`));
-  const playing = candidates
-    .filter(video => video.videoWidth > 0 && video.videoHeight > 0)
-    .sort((a, b) => b.videoWidth * b.videoHeight - a.videoWidth * a.videoHeight);
+  const candidates = Array.from(document.querySelectorAll<CapturableVideo>(`${WEBPLAYER_VIDEO}, video`)).filter(
+    video => video.dataset.czpMvVideo !== 'true' && !video.closest('.czp-mv-cell'),
+  );
+  const playing = candidates.filter(video => video.videoWidth > 0 && video.videoHeight > 0);
+  const playingMain = playing.find(video => video.matches(WEBPLAYER_VIDEO));
+  if (playingMain) return playingMain;
 
+  playing.sort((a, b) => b.videoWidth * b.videoHeight - a.videoWidth * a.videoHeight);
   if (playing.length > 0) return playing[0];
-  return document.querySelector<CapturableVideo>(WEBPLAYER_VIDEO);
+  return (
+    candidates.find(video => video.matches(WEBPLAYER_VIDEO)) ??
+    document.querySelector<CapturableVideo>(WEBPLAYER_VIDEO)
+  );
 };
 
 /** 2026-10-26 17:30:05 → 20261026_173005 */
