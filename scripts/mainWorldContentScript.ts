@@ -16,6 +16,12 @@ export const MAIN_WORLD_AD_SKIP_CONTENT_SCRIPT = {
   exclude_globs: ['*://api.chzzk.naver.com/*'],
 } as const;
 
+export const EMBED_WHEEL_CONTENT_SCRIPT = {
+  matches: ['*://chzzk.naver.com/embed/*', '*://chzzk.naver.com/clips/*'],
+  js: ['embed-wheel.js'],
+  all_frames: true,
+} as const;
+
 type ManifestContentScript = {
   js?: string[];
   [key: string]: unknown;
@@ -43,6 +49,25 @@ export function addMainWorldAdSkipContentScript(
   scripts.splice(loaderIndex >= 0 ? loaderIndex : scripts.length, 0, {
     ...MAIN_WORLD_AD_SKIP_CONTENT_SCRIPT,
   });
+  manifest.content_scripts = scripts;
+  writeFileSync(manifestPath, JSON.stringify(manifest, null, 2) + '\n');
+}
+
+/**
+ * 외부 커뮤니티에 삽입된 치지직 클립/임베드 iframe 은 최상위 origin 이 외부 사이트이므로,
+ * CRXJS 동적 import(web_accessible_resources) 대신 단일 IIFE 정적 content script 로 등록한다.
+ */
+export function addEmbedWheelContentScript(
+  manifestPath: string = resolve(process.cwd(), 'dist/manifest.json'),
+): void {
+  const manifest = JSON.parse(readFileSync(manifestPath, 'utf8')) as ManifestWithContentScripts;
+  const scripts = manifest.content_scripts ?? [];
+
+  if (scripts.some(script => Array.isArray(script.js) && script.js.includes('embed-wheel.js'))) {
+    return;
+  }
+
+  scripts.push({ ...EMBED_WHEEL_CONTENT_SCRIPT });
   manifest.content_scripts = scripts;
   writeFileSync(manifestPath, JSON.stringify(manifest, null, 2) + '\n');
 }

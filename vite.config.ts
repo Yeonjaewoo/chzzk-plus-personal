@@ -5,7 +5,7 @@ import { crx } from '@crxjs/vite-plugin';
 
 import manifest from './manifest.json';
 import { createBuildInfo, writeBuildInfo } from './scripts/buildInfo';
-import { addMainWorldAdSkipContentScript } from './scripts/mainWorldContentScript';
+import { addEmbedWheelContentScript, addMainWorldAdSkipContentScript } from './scripts/mainWorldContentScript';
 
 /**
  * CRXJS 가 만드는 MAIN world 로더는 chrome.runtime.getURL 을 사용하므로 페이지
@@ -19,6 +19,30 @@ function mainWorldAdSkipManifest(): Plugin {
     enforce: 'post',
     closeBundle() {
       addMainWorldAdSkipContentScript();
+    },
+  };
+}
+
+/**
+ * 외부 임베드 iframe 은 최상위 사이트가 chzzk.naver.com 이 아니므로 동적 import 로더 대신
+ * 단일 IIFE 번들(dist/embed-wheel.js)을 생성해 content_scripts 에 직접 등록한다.
+ */
+function embedWheelContentScript(): Plugin {
+  return {
+    name: 'czp-embed-wheel-content-script',
+    apply: 'build',
+    enforce: 'post',
+    async closeBundle() {
+      const { build } = await import('esbuild');
+      await build({
+        entryPoints: [resolve(process.cwd(), 'src/embedWheelLoader.ts')],
+        outfile: resolve(process.cwd(), 'dist/embed-wheel.js'),
+        bundle: true,
+        format: 'iife',
+        target: 'chrome114',
+        minify: true,
+      });
+      addEmbedWheelContentScript();
     },
   };
 }
@@ -50,7 +74,7 @@ export default defineConfig({
       'hls.js': 'hls.js/dist/hls.light.mjs',
     },
   },
-  plugins: [react(), crx({ manifest }), mainWorldAdSkipManifest(), buildInfoFile()],
+  plugins: [react(), crx({ manifest }), mainWorldAdSkipManifest(), embedWheelContentScript(), buildInfoFile()],
   build: {
     rollupOptions: {
       output: {

@@ -230,6 +230,7 @@ function installChildStyleObserver($layout: HTMLElement) {
 
 // 진입점: 레이아웃이 그려질 때까지 기다린 뒤(폴링 대신 MutationObserver 기반) 기능을 주입한다.
 (async () => {
+  if (location.pathname.startsWith('/embed/')) return;
   injectMainWorldScript();
   initQualityFix();
   initVideoFilter();

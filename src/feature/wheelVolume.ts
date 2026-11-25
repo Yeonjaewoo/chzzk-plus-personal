@@ -35,6 +35,13 @@ const VOLUME_BUTTON_SELECTORS = [
   '.pzp-pc__volume-button',
   '.pzp-pc-volume-button',
   '[class*="pzp"][class*="volume-button"]',
+  '[class*="pzp"][class*="mute"]',
+  'button[aria-label*="볼륨"]',
+  'button[aria-label*="음량"]',
+  'button[aria-label*="음소거"]',
+  'button[aria-label*="소리"]',
+  'button[aria-label*="mute" i]',
+  'button[aria-label*="volume" i]',
 ];
 const VOLUME_CONTROL_SELECTORS = [
   '.pzp-pc__volume-control',
@@ -47,6 +54,8 @@ const VOLUME_HOVER_SELECTOR = [
   ...VOLUME_BUTTON_SELECTORS,
   '[aria-label*="볼륨"]',
   '[aria-label*="음량"]',
+  '[aria-label*="음소거"]',
+  '[aria-label*="소리"]',
 ].join(',');
 const NATIVE_TOOLTIP_STYLE_PROPS = [
   'font-family',
@@ -104,17 +113,30 @@ const findVolumeVideo = (container: HTMLElement): HTMLVideoElement | null => {
   );
 };
 
+const findFallbackPlayerContainer = (): HTMLElement | null => {
+  const videos = Array.from(document.querySelectorAll<HTMLVideoElement>('video')).filter(video => !isAdVideo(video));
+  const targetVideo = videos.find(video => video.matches(WEBPLAYER_VIDEO)) ?? videos[0];
+  if (!targetVideo) return null;
+
+  let cur: HTMLElement | null = targetVideo.parentElement;
+  while (cur && cur !== document.body && cur !== document.documentElement) {
+    if (cur.querySelector(VOLUME_HOVER_SELECTOR)) return cur;
+    cur = cur.parentElement;
+  }
+  return document.body;
+};
+
 const getPlayerContainer = (): HTMLElement | null => {
   const selectors = isVideoPage()
-    ? [`#${VIDEO_LAYOUT_ID}`, `#${PLAYER_LAYOUT_ID}`, '.pzp-pc']
-    : [`#${PLAYER_LAYOUT_ID}`, `#${VIDEO_LAYOUT_ID}`, '.pzp-pc'];
+    ? [`#${VIDEO_LAYOUT_ID}`, `#${PLAYER_LAYOUT_ID}`, '.pzp-pc', '.pzp']
+    : [`#${PLAYER_LAYOUT_ID}`, `#${VIDEO_LAYOUT_ID}`, '.pzp-pc', '.pzp'];
 
   const containers = selectors
     .map(selector => document.querySelector<HTMLElement>(selector))
     .filter((container): container is HTMLElement => container !== null);
 
   // SPA 전환 직후 이전 페이지 플레이어가 잠시 남아 있을 수 있으므로 영상이 있는 쪽을 우선한다.
-  return containers.find(container => container.querySelector('video')) ?? containers[0] ?? null;
+  return containers.find(container => container.querySelector('video')) ?? containers[0] ?? findFallbackPlayerContainer();
 };
 
 const firstMatch = (container: HTMLElement, selectors: string[]): HTMLElement | null => {
