@@ -324,9 +324,9 @@ const openSearchPopover = (pos: number): void => {
     return set;
   };
 
-  // 초기에는 사이드바에서 방송 중인 채널 바로 표시
+  // 초기에는 팔로잉 목록에서 방송 중인 채널 바로 표시
   const initial = readSidebarLiveChannels(getExcludeSet());
-  renderResults(initial.slice(0, 8), initial.length === 0 ? '채널 이름을 입력하세요' : undefined);
+  renderResults(initial, initial.length === 0 ? '방송 중인 팔로잉 채널이 없습니다' : undefined);
 
   document.addEventListener('mousedown', outsideHandler, true);
 
@@ -335,7 +335,7 @@ const openSearchPopover = (pos: number): void => {
     const keyword = input.value.trim();
     if (!keyword) {
       const sidebarList = readSidebarLiveChannels(getExcludeSet());
-      renderResults(sidebarList.slice(0, 8), sidebarList.length === 0 ? '채널 이름을 입력하세요' : undefined);
+      renderResults(sidebarList, sidebarList.length === 0 ? '방송 중인 팔로잉 채널이 없습니다' : undefined);
       return;
     }
 

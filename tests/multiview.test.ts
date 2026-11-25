@@ -5,7 +5,7 @@ import {
   normalizeMultiviewGridSize,
   normalizeMultiviewSubQuality,
 } from '../src/constants/storage';
-import { computeMultiviewSlots, pickSubHlsLevel } from '../src/utils/multiviewLayout';
+import { computeMultiviewSlots, pickSubHlsLevel, readSidebarLiveChannels } from '../src/utils/multiviewLayout';
 
 const hlsInstances: Array<{
   loadSource: ReturnType<typeof vi.fn>;
@@ -130,6 +130,56 @@ describe('multiview pure layout and helpers', () => {
     expect(normalizeMultiviewGridSize('99')).toBe(MULTIVIEW_GRID_SIZE_DEFAULT);
     expect(normalizeMultiviewSubQuality('720')).toBe('720');
     expect(normalizeMultiviewSubQuality('invalid')).toBe(MULTIVIEW_SUB_QUALITY_DEFAULT);
+  });
+
+  it('팔로잉 nav 의 생방송 채널만 추출하며 LIVE 배지 대신 실제 스트리머 이름을 읽어온다', () => {
+    const id1 = '11111111111111111111111111111111';
+    const id2 = '22222222222222222222222222222222';
+    const idOffline = '33333333333333333333333333333333';
+    const idPartner = '44444444444444444444444444444444';
+
+    document.body.innerHTML = `
+      <aside id="sidebar">
+        <nav aria-label="팔로우">
+          <h2>팔로잉</h2>
+          <ul>
+            <li>
+              <a href="/live/${id1}">
+                <div class="navigator_profile_1"><img src="https://img.example.com/1.png" /><span>LIVE</span></div>
+                <div class="navigator_name_1"><span class="navigator_text_1">스트리머A</span></div>
+              </a>
+            </li>
+            <li>
+              <a href="/live/${id2}">
+                <div class="navigator_profile_1"><img src="https://img.example.com/2.png" /><span>LIVE</span></div>
+                <div class="navigator_name_1"><span class="navigator_text_1">스트리머B</span></div>
+              </a>
+            </li>
+            <li>
+              <a href="/channel/${idOffline}">
+                <div class="navigator_name_1"><span class="navigator_text_1">오프라인C</span></div>
+              </a>
+            </li>
+          </ul>
+        </nav>
+        <nav aria-label="파트너 스트리머">
+          <ul>
+            <li>
+              <a href="/live/${idPartner}">
+                <div class="navigator_profile_1"><img src="https://img.example.com/p.png" /><span>LIVE</span></div>
+                <div class="navigator_name_1"><span class="navigator_text_1">파트너D</span></div>
+              </a>
+            </li>
+          </ul>
+        </nav>
+      </aside>
+    `;
+
+    const list = readSidebarLiveChannels(new Set([id1]));
+    expect(list).toEqual([
+      { channelId: id2, channelName: '스트리머B', channelImageUrl: 'https://img.example.com/2.png' },
+    ]);
+    document.body.innerHTML = '';
   });
 });
 

@@ -59,6 +59,7 @@ npx --yes yarn@1.22.22 build
 - 커밋 제목은 Conventional Commit 형식(`feat:`, `fix:`, `docs:`, `chore:` 등)으로 작성합니다.
 - **상세 본문 필수**: 커밋 본문의 bullet 목록이 GitHub Actions에서 릴리스 노트의 상세 내역으로 자동 렌더링되므로, 무엇이/왜/어떻게 변경되었는지를 본문에 충실하게 작성합니다.
 - `main` 브랜치에 push하면 GitHub Actions가 빌드·테스트 후 `chzzk-plus-extension.zip`과 macOS/Windows 업데이터를 릴리스에 자동 배포합니다.
+- **검증 완료 후 즉시 커밋·push**: 사용자가 로컬에서 수동 확인하지 않고 GitHub 자동 업데이터로 테스트하므로, 작업과 검증(`test`·`lint`·`build`)이 통과하면 별도 확인 없이 바로 커밋하고 `main`에 push합니다.
 - 기능 변경과 대규모 리팩터링은 가능하면 분리합니다.
 
 ## 코드 리뷰 우선순위

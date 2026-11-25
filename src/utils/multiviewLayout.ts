@@ -1,5 +1,6 @@
 import type { MultiviewGridSize, MultiviewSubQuality } from '../constants/storage';
 import { getChannelIDByUrl } from './channel';
+import { findFollowingNav, getFollowingChannelItems, isFollowingItemLive } from './sidebar';
 import type { LiveSearchChannel } from './stream';
 
 export interface MultiviewSlotCoord {
@@ -86,25 +87,52 @@ export const pickSubHlsLevel = (
   return sortedAsc[0].index;
 };
 
+const extractSidebarChannelName = (li: Element): string => {
+  const nameText = li.querySelector('[class*="_name_"] [class*="_text_"]')?.textContent?.replace(/\s+/g, ' ').trim();
+  if (nameText) return nameText;
+
+  const name = li.querySelector('[class*="_name_"]')?.textContent?.replace(/\s+/g, ' ').trim();
+  if (name) return name;
+
+  const anchor = li.querySelector<HTMLAnchorElement>('a[href]');
+  const img = li.querySelector<HTMLImageElement>('img[alt]');
+  const labelCandidate =
+    anchor?.getAttribute('aria-label')?.trim() ||
+    anchor?.getAttribute('title')?.trim() ||
+    img?.alt?.trim() ||
+    '';
+  if (labelCandidate && !/^LIVE$/i.test(labelCandidate)) return labelCandidate;
+
+  const fallback = (anchor?.textContent ?? '')
+    .replace(/\bLIVE\b/gi, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+  return fallback;
+};
+
 /**
- * 현재 좌측 사이드바(#sidebar)에 표시된 생방송 중 채널 목록을 중복 없이 읽는다.
+ * 팔로잉 목록(#sidebar 내 팔로잉 nav)에 표시된 생방송 중 채널 목록만 중복 없이 읽는다.
  */
 export const readSidebarLiveChannels = (excludeIds: ReadonlySet<string>): LiveSearchChannel[] => {
-  const sidebar = document.querySelector('#sidebar');
-  if (!sidebar) return [];
+  const followingNav = findFollowingNav();
+  if (!followingNav) return [];
 
   const seen = new Set<string>();
   const results: LiveSearchChannel[] = [];
 
-  for (const anchor of Array.from(sidebar.querySelectorAll<HTMLAnchorElement>('a[href^="/live/"]'))) {
-    const href = anchor.getAttribute('href') ?? '';
+  for (const li of getFollowingChannelItems(followingNav)) {
+    if (!isFollowingItemLive(li)) continue;
+
+    const anchor = li.querySelector<HTMLAnchorElement>('a[href]');
+    const href = anchor?.getAttribute('href') ?? '';
     const channelId = getChannelIDByUrl(href).toLowerCase();
     if (!channelId || excludeIds.has(channelId) || seen.has(channelId)) continue;
     seen.add(channelId);
 
-    const nameEl = anchor.querySelector<HTMLElement>('[class*="_name_"], [class*="_text_"], strong, span');
-    const channelName = (nameEl?.textContent || anchor.textContent || '').replace(/\s+/g, ' ').trim();
-    const channelImageUrl = anchor.querySelector<HTMLImageElement>('img')?.getAttribute('src') ?? '';
+    const channelName = extractSidebarChannelName(li);
+    const channelImageUrl =
+      (li.querySelector<HTMLImageElement>('[class*="_profile_"] img') ?? li.querySelector<HTMLImageElement>('img'))
+        ?.getAttribute('src') ?? '';
 
     if (channelName) {
       results.push({ channelId, channelName, channelImageUrl });
