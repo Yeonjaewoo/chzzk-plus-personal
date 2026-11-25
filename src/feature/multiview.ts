@@ -145,8 +145,11 @@ const updateToggleButtonState = (): void => {
   const btn = root?.querySelector('button');
   if (!btn) return;
   const isActive = Boolean(activeHost);
+  btn.dataset.active = String(isActive);
   btn.setAttribute('aria-pressed', String(isActive));
-  btn.classList.toggle('czp-mv-toggle-button--active', isActive);
+  btn.querySelector('.czp-mv-toggle-button')?.classList.toggle('czp-mv-toggle-button--active', isActive);
+  const tooltip = btn.querySelector('.pzp-button__tooltip');
+  if (tooltip) tooltip.textContent = isActive ? '멀티뷰 종료' : '멀티뷰';
 };
 
 const applySubCellLevel = (entry: SubCellEntry, mode: MultiviewSubQuality): void => {
@@ -207,7 +210,9 @@ const renderToolbar = (host: HTMLElement): void => {
     btn.dataset.active = String(gridSize === item.size);
     btn.addEventListener('click', () => {
       applyGridSizeChange(item.size);
-      chrome.storage.local.set({ [MULTIVIEW_GRID_SIZE]: String(item.size) });
+      if (typeof chrome !== 'undefined' && chrome.storage?.local) {
+        chrome.storage.local.set({ [MULTIVIEW_GRID_SIZE]: String(item.size) });
+      }
     });
     bar.appendChild(btn);
   }
@@ -385,7 +390,8 @@ const rebuildEmptySlots = (): void => {
     slotWrap.appendChild(addBtn);
     emptyEl.append(numSpan, slotWrap);
     positionSlotElement(emptyEl, coord);
-    activeHost?.host.appendChild(emptyEl);
+    const firstCell = activeHost?.host.querySelector('.czp-mv-cell') ?? null;
+    activeHost?.host.insertBefore(emptyEl, firstCell);
     return emptyEl;
   });
 };
@@ -420,6 +426,10 @@ const applyGridSizeChange = (nextSize: MultiviewGridSize): void => {
     entry.el.dataset.czpMvPos = String(idx);
     cells.set(idx, entry);
     positionSlotElement(entry.el, slotCoords[idx]);
+    if (entry.quality === 'auto') applySubCellLevel(entry, 'auto');
+    if (entry.video.paused && !document.hidden) {
+      entry.video.play().catch(() => {});
+    }
   });
 };
 
@@ -979,17 +989,21 @@ export const mountMultiviewToggleButton = (parent: Element | null, featureEnable
 
   const btn = document.createElement('button');
   btn.type = 'button';
-  btn.className = 'pzp-button pzp-pc-ui-button czp-mv-btn';
-  btn.title = '멀티뷰 켜기/끄기';
-  btn.setAttribute('aria-label', '멀티뷰 켜기/끄기');
+  btn.className = 'pzp-button pzp-setting-button pzp-pc-setting-button pzp-pc__setting-button';
+  btn.setAttribute('aria-label', '멀티뷰');
+  btn.dataset.active = String(Boolean(activeHost));
   btn.setAttribute('aria-pressed', String(Boolean(activeHost)));
+
+  const tooltip = document.createElement('span');
+  tooltip.className = 'pzp-button__tooltip pzp-button__tooltip--top';
+  tooltip.textContent = activeHost ? '멀티뷰 종료' : '멀티뷰';
 
   const iconWrap = document.createElement('span');
   iconWrap.className = 'pzp-ui-icon pzp-setting-button__icon czp-mv-toggle-button';
   iconWrap.innerHTML =
-    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="8" height="8" rx="1"/><rect x="13" y="3" width="8" height="8" rx="1"/><rect x="3" y="13" width="8" height="8" rx="1"/><rect x="13" y="13" width="8" height="8" rx="1"/></svg>';
+    '<svg xmlns="http://www.w3.org/2000/svg" class="pzp-ui-icon__svg" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="8" height="8" rx="1"/><rect x="13" y="3" width="8" height="8" rx="1"/><rect x="3" y="13" width="8" height="8" rx="1"/><rect x="13" y="13" width="8" height="8" rx="1"/></svg>';
 
-  btn.appendChild(iconWrap);
+  btn.append(tooltip, iconWrap);
   btn.addEventListener('click', () => toggleMultiview());
   wrap.appendChild(btn);
 

@@ -47,6 +47,8 @@ import {
   addSubChannel,
   enterMultiview,
   exitMultiview,
+  mountMultiviewToggleButton,
+  MULTIVIEW_TOGGLE_BTN_ID,
 } from '../src/feature/multiview';
 
 const CHANNEL_MAIN = 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa';
@@ -238,6 +240,64 @@ describe('multiview DOM lifecycle and double-click main swap', () => {
     document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
     expect(__getMultiviewStateForTest().active).toBe(false);
     expect(hlsInstances[1].destroy).toHaveBeenCalledTimes(1);
+
+    fetchMock.mockRestore();
+  });
+
+  it('멀티뷰 버튼이 네이티브 PZP 툴팁·숨김 클래스 규격을 따르고 상태에 따라 툴팁이 갱신된다', () => {
+    const toolbar = document.createElement('div');
+    toolbar.className = 'pzp-pc__bottom-buttons-right';
+    document.body.appendChild(toolbar);
+
+    mountMultiviewToggleButton(toolbar, true);
+
+    const wrap = document.getElementById(MULTIVIEW_TOGGLE_BTN_ID)!;
+    const btn = wrap.querySelector('button')!;
+    const tooltip = btn.querySelector('.pzp-button__tooltip.pzp-button__tooltip--top')!;
+
+    expect(btn.hasAttribute('title')).toBe(false);
+    expect(btn.className).toBe('pzp-button pzp-setting-button pzp-pc-setting-button pzp-pc__setting-button');
+    expect(btn.dataset.active).toBe('false');
+    expect(tooltip.textContent).toBe('멀티뷰');
+
+    btn.click();
+    expect(btn.dataset.active).toBe('true');
+    expect(tooltip.textContent).toBe('멀티뷰 종료');
+    expect(btn.querySelector('.czp-mv-toggle-button')?.classList.contains('czp-mv-toggle-button--active')).toBe(true);
+
+    btn.click();
+    expect(btn.dataset.active).toBe('false');
+    expect(tooltip.textContent).toBe('멀티뷰');
+  });
+
+  it('1+3에서 1+5로 배치 변경 시 새 빈 슬롯이 기존 서브 영상을 가리지 않고 DOM 앞에 배치된다', async () => {
+    const fetchMock = mockLiveDetailFetch();
+    await addSubChannel(CHANNEL_SUB1);
+    await addSubChannel(CHANNEL_SUB2);
+
+    const subCells = Array.from(document.querySelectorAll<HTMLElement>('.czp-mv-cell'));
+    expect(subCells).toHaveLength(2);
+    const originalVideo0 = subCells[0].querySelector('video');
+
+    const gridBtn15 = document.querySelector<HTMLButtonElement>('.czp-mv-toolbar button[data-grid="3"]')!;
+    gridBtn15.click();
+
+    expect(document.documentElement.style.getPropertyValue('--czp-mv-n')).toBe('3');
+    const empties = Array.from(document.querySelectorAll<HTMLElement>('.czp-mv-empty'));
+    const cellsAfter = Array.from(document.querySelectorAll<HTMLElement>('.czp-mv-cell'));
+    expect(empties).toHaveLength(5);
+    expect(cellsAfter).toHaveLength(2);
+    expect(cellsAfter[0].querySelector('video')).toBe(originalVideo0);
+    expect(cellsAfter[0].style.left).toBe(`${(100 * 2) / 3}%`);
+    expect(cellsAfter[0].style.top).toBe('0%');
+    expect(cellsAfter[1].style.left).toBe(`${(100 * 2) / 3}%`);
+    expect(cellsAfter[1].style.top).toBe(`${100 / 3}%`);
+
+    for (const emptyEl of empties) {
+      for (const cellEl of cellsAfter) {
+        expect(emptyEl.compareDocumentPosition(cellEl) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+      }
+    }
 
     fetchMock.mockRestore();
   });
