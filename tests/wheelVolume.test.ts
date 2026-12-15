@@ -427,4 +427,48 @@ describe('볼륨 퍼센트 툴팁', () => {
     expect(video.volume).toBeCloseTo(0.05 * GAIN, 4);
     expect(tooltip()?.textContent).toBe('5%');
   });
+
+  it('step 없는 aria-range(max=1)가 50%에서 1을 반환해도 핸들 위치·aria-valuenow 기준으로 55%→100%까지 정상 조절된다', () => {
+    document.body.innerHTML = `
+      <div id="live_player_layout">
+        <div class="pzp-pc">
+          <video class="webplayer-internal-video"></video>
+          <div class="pzp-pc__volume-control">
+            <button class="pzp-pc__volume-button" aria-label="음소거"></button>
+            <div class="pzp-pc__volume-slider" role="slider" aria-valuenow="50" aria-valuemax="100">
+              <input class="pzp-ui-slider__aria-range" type="range" max="1" value="0.5" />
+              <div class="pzp-ui-slider__handler-wrap" style="left: 50%"></div>
+            </div>
+          </div>
+        </div>
+      </div>`;
+
+    const video = document.querySelector('video')!;
+    const button = document.querySelector<HTMLElement>('.pzp-pc__volume-button')!;
+    const slider = document.querySelector<HTMLElement>('.pzp-pc__volume-slider')!;
+    const rangeInput = slider.querySelector<HTMLInputElement>('.pzp-ui-slider__aria-range')!;
+    const handlerWrap = slider.querySelector<HTMLElement>('.pzp-ui-slider__handler-wrap')!;
+
+    // 실제 Chrome HTML5 <input type="range" max="1"> 은 기본 step=1 이라 0.5 가 "1" 로 양자화된다. (jsdom 은 미적용이므로 직접 재현)
+    rangeInput.value = '1';
+
+    video.volume = 0.5;
+    video.addEventListener('volumechange', () => {
+      rangeInput.value = video.volume >= 0.5 ? '1' : '0';
+      slider.setAttribute('aria-valuenow', String(Math.round(video.volume * 100)));
+      handlerWrap.style.left = `${Math.round(video.volume * 10000) / 100}%`;
+    });
+
+    refreshWheelVolume();
+
+    wheel(button, -WHEEL_VOLUME_DELTA_PER_STEP);
+    expect(video.volume).toBeCloseTo(0.55, 5);
+    expect(tooltip()?.textContent).toBe('55%');
+    expect(handlerWrap.style.left).toBe('55%');
+
+    for (let i = 0; i < 9; i++) wheel(button, -WHEEL_VOLUME_DELTA_PER_STEP);
+    expect(video.volume).toBeCloseTo(1, 5);
+    expect(tooltip()?.textContent).toBe('100%');
+    expect(handlerWrap.style.left).toBe('100%');
+  });
 });

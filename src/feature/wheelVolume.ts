@@ -173,19 +173,17 @@ const clampScale = (value: number): number => Math.max(MIN_VOLUME_SCALE, Math.mi
 
 /**
  * PZP 볼륨 슬라이더 DOM 에서 현재 UI 음량 비율(0~1)을 읽는다.
- * 음소거 상태이거나 UI 비율 속성이 없으면 null 을 반환한다.
+ * 주의: input.pzp-ui-slider__aria-range(max="1", step 미지정)는 브라우저 기본 step=1 로 인해
+ * 0.5 이상이 모두 "1" 로 반올림되므로 읽지 않고, 핸들 위치(%)와 aria-valuenow 만 사용한다.
  */
 const readSliderUiFraction = (slider: HTMLElement | null): number | null => {
   if (!slider) return null;
 
-  const rangeInput = slider.querySelector<HTMLInputElement>('input.pzp-ui-slider__aria-range');
-  if (rangeInput && rangeInput.value !== '') {
-    const val = Number(rangeInput.value);
-    const max = Number(rangeInput.getAttribute('max')) || 1;
-    if (Number.isFinite(val) && max > 0) {
-      const ratio = val / max;
-      if (ratio >= 0 && ratio <= 1) return ratio;
-    }
+  const handler = slider.querySelector<HTMLElement>('.pzp-ui-slider__handler-wrap');
+  const left = handler?.style.left;
+  if (left && left.endsWith('%')) {
+    const pct = Number.parseFloat(left);
+    if (Number.isFinite(pct) && pct >= 0 && pct <= 100) return pct / 100;
   }
 
   const ariaTarget = slider.hasAttribute('aria-valuenow') ? slider : slider.querySelector<HTMLElement>('[aria-valuenow]');
@@ -196,13 +194,6 @@ const readSliderUiFraction = (slider: HTMLElement | null): number | null => {
       const ratio = now / max;
       if (ratio >= 0 && ratio <= 1) return ratio;
     }
-  }
-
-  const handler = slider.querySelector<HTMLElement>('.pzp-ui-slider__handler-wrap');
-  const left = handler?.style.left;
-  if (left && left.endsWith('%')) {
-    const pct = Number.parseFloat(left);
-    if (Number.isFinite(pct) && pct >= 0 && pct <= 100) return pct / 100;
   }
 
   return null;
