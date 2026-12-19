@@ -1,8 +1,3 @@
-<!--
-Original backup: AGENTS.original.md
-If the user asks "AGENTS.md 원복해줘", immediately overwrite this file with AGENTS.original.md.
--->
-
 # Cheese Plus Agent Guide
 
 ## Session Bootstrap

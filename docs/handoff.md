@@ -155,7 +155,6 @@
 
 | 경로 | 역할 |
 | :--- | :--- |
-| `AGENTS.original.md` | `AGENTS.md` 수정 전 원본 백업 (요청 시 즉시 원복용) |
 | `reference/` | 올인원 리뉴얼("치즈 종합 도구" 1.0.0) 빌드 해제 코드 (코드 분석용) |
 | `docs/feature-comparison.md` | 기존 올인원(1.5.1) vs 치지직 플러스 전체 기능 분석표 |
 | `public/ad-skip.js` | 광고 차단 + 그리드(P2P) 우회 + 진단 스크립트 (MAIN world) |
