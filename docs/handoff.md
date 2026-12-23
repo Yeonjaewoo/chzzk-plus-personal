@@ -10,7 +10,7 @@
 
 - **프로젝트**: 치지직 플러스(`cheese-plus`) 개인 포크 (**비배포·개인용**)
 - **저장소**: `https://github.com/Yeonjaewoo/chzzk-plus-personal` (private)
-- **기준/현재 버전**: 업스트림 v2.0.8 → **현재 v2.10.12** (채널 홈 오프라인 방송창 이동 버튼 위치 조정)
+- **기준/현재 버전**: 업스트림 v2.0.8 → **현재 v2.10.13** (오프라인 방송창 이동 버튼 절대 좌표 고정)
 - **외부 참조**: `reference/` 폴더에 4대 참조군(올인원 1.5.1, 리뉴얼 1.0.0, 라이트 `reference/lite/`, 커스텀 `reference/custom/`) 코드 보관 중 (.gitignore)
 
 ---
@@ -90,7 +90,8 @@
 | **v2.10.9** | `d44c269` | 클립/임베드 음량 노멀라이제이션(`_solLoudness`) 비율 보정: 슬라이더 UI 비율(`readSliderUiFraction`) 대비 실제 `video.volume` 스케일을 추적해 마우스 최대(예: 65%)에서 100%로 일치시키고 슬라이더 핸들 UI 바 이탈 차단 |
 | **v2.10.10** | `d397229` | `wheelVolume` 절반(50%)에서 100%로 오인되던 버그 수정: HTML5 `<input class="pzp-ui-slider__aria-range" max="1">`의 기본 `step=1`로 0.5 이상이 `"1"`로 양자화되는 문제를 회피해 `.pzp-ui-slider__handler-wrap` 위치(`%`)와 `aria-valuenow`만 읽도록 `readSliderUiFraction()` 수정 |
 | **v2.10.11** | `010c0cd` | 채널 홈 오프라인 방송창 이동 버튼 추가: 방송 중이 아닌 채널 홈(`chzzk.naver.com/<channelId>`) 팔로우 버튼 옆에 현재 탭으로 `/live/<channelId>`로 이동하는 `방송창 이동` 버튼 추가 (`OFFLINE_LIVE_BUTTON_ENABLE`, 기본 ON, `liveNewTab` 예외 처리 포함) |
-| **v2.10.12** | - | 오프라인 방송창 이동 버튼 위치 조정: 팔로우 옆 같은 줄 대신 액션 행을 `flex-wrap`으로 전환하고 다음 줄(`#czp-offline-live-btn-row`)의 `구독 선물` 버튼 아래 우측 정렬로 배치 |
+| **v2.10.12** | `1a8394c` | 오프라인 방송창 이동 버튼 위치 조정: 팔로우 옆 같은 줄 대신 액션 행을 `flex-wrap`으로 전환하고 다음 줄(`#czp-offline-live-btn-row`)의 `구독 선물` 버튼 아래 우측 정렬로 배치 |
+| **v2.10.13** | - | 오프라인 방송창 이동 버튼 줄바꿈 부작용 수정: CHZZK 프로필 flex 컨테이너에 `flex-wrap: wrap`을 걸지 않고 `position: absolute`로 `구독 선물` 버튼 바로 아래(8px 간격, 우측 끝 정렬)에 고정 배치 및 `ResizeObserver`/`resize` 추종 |
 
 ---
 
