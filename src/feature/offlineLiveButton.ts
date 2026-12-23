@@ -2,14 +2,16 @@
  * 채널 홈 오프라인 방송창 이동 버튼.
  *
  * 치지직은 방송 중이 아니어도 /live/<channelId> 로 접속하면 오프라인 방송창(채팅 포함)이 열린다.
- * 채널 홈 페이지(chzzk.naver.com/<channelId>)가 오프라인일 때 상단 팔로우 버튼 옆에
- * 현재 탭으로 /live/<channelId> 에 이동하는 버튼을 추가한다.
+ * 채널 홈 페이지(chzzk.naver.com/<channelId>)가 오프라인일 때 상단 액션 줄(팔로우·구독·구독 선물)
+ * 바로 아래줄(구독 선물 버튼 아래)에 현재 탭으로 /live/<channelId> 에 이동하는 버튼을 추가한다.
  */
 import { OFFLINE_LIVE_BUTTON_ENABLE } from '../constants/storage';
 import { getChannelLiveStatus } from '../utils/channel';
 import { getChannelHomeId } from '../utils/page';
 
 export const OFFLINE_LIVE_BTN_ID = 'czp-offline-live-btn';
+export const OFFLINE_LIVE_BTN_ROW_ID = 'czp-offline-live-btn-row';
+export const OFFLINE_LIVE_HOST_ATTR = 'data-czp-offline-live-host';
 const STYLE_ID = 'czp-offline-live-btn-style';
 const CACHE_TTL_MS = 30_000;
 
@@ -39,6 +41,19 @@ const ensureStyle = (): void => {
   const style = document.createElement('style');
   style.id = STYLE_ID;
   style.textContent = `
+    [${OFFLINE_LIVE_HOST_ATTR}="true"] {
+      flex-wrap: wrap !important;
+      height: auto !important;
+      row-gap: 8px !important;
+    }
+    #${OFFLINE_LIVE_BTN_ROW_ID} {
+      flex: 0 0 100%;
+      width: 100%;
+      box-sizing: border-box;
+      display: flex;
+      justify-content: flex-end;
+      align-items: center;
+    }
     #${OFFLINE_LIVE_BTN_ID} {
       display: inline-flex;
       align-items: center;
@@ -81,8 +96,12 @@ const getButtonLabelText = (button: HTMLButtonElement): string => {
   return normalizeText([button.textContent, button.getAttribute('aria-label'), button.getAttribute('title')].join(' '));
 };
 
+const isIgnoredScope = (button: HTMLButtonElement): boolean => {
+  return Boolean(button.closest(`#sidebar, #aside-chatting, #${OFFLINE_LIVE_BTN_ROW_ID}, #${OFFLINE_LIVE_BTN_ID}`));
+};
+
 const isFollowActionButton = (button: HTMLButtonElement): boolean => {
-  if (button.closest(`#sidebar, #aside-chatting, #${OFFLINE_LIVE_BTN_ID}`)) return false;
+  if (isIgnoredScope(button)) return false;
 
   const text = getButtonLabelText(button);
   if (!text) return false;
@@ -97,9 +116,27 @@ const isFollowActionButton = (button: HTMLButtonElement): boolean => {
   );
 };
 
+const isGiftActionButton = (button: HTMLButtonElement): boolean => {
+  if (isIgnoredScope(button)) return false;
+
+  const text = getButtonLabelText(button);
+  if (!text) return false;
+
+  return (
+    text.includes('구독 선물') ||
+    text.includes('구독선물') ||
+    /\bgift\s+sub(?:scription)?\b/i.test(text) ||
+    /\bsub(?:scription)?\s+gift\b/i.test(text)
+  );
+};
+
+const getChannelScope = (): HTMLElement | null => {
+  return document.querySelector<HTMLElement>('main') ?? document.querySelector<HTMLElement>('#layout-body');
+};
+
 /** 채널 홈 상단 프로필 영역의 팔로우/팔로잉 버튼을 찾는다. */
 export const findChannelFollowButton = (): HTMLButtonElement | null => {
-  const scope = document.querySelector<HTMLElement>('main') ?? document.querySelector<HTMLElement>('#layout-body');
+  const scope = getChannelScope();
   if (!scope) return null;
 
   const candidates = Array.from(scope.querySelectorAll<HTMLButtonElement>('button')).filter(isFollowActionButton);
@@ -112,29 +149,96 @@ export const findChannelFollowButton = (): HTMLButtonElement | null => {
   return profileMatch ?? candidates[0];
 };
 
-/** 팔로우 버튼 바로 옆에 버튼을 끼워 넣을 부모/기준 요소를 계산한다. */
+/** 채널 홈 상단 프로필 영역의 구독 선물 버튼을 찾는다. */
+export const findChannelGiftButton = (searchRoot?: ParentNode | null): HTMLButtonElement | null => {
+  const scope = searchRoot ?? getChannelScope();
+  if (!scope) return null;
+
+  const candidates = Array.from(scope.querySelectorAll<HTMLButtonElement>('button')).filter(isGiftActionButton);
+  if (candidates.length === 0) return null;
+
+  const profileMatch = candidates.find(btn =>
+    btn.closest('[class*="channel_profile"], [class*="_profile_"], [class*="_information_"], [class*="_header_"]'),
+  );
+  return profileMatch ?? candidates[0];
+};
+
+const findLowestCommonAncestor = (a: Element, b: Element, boundary: Element): HTMLElement | null => {
+  const ancestors = new Set<Element>();
+  let cur: Element | null = a.parentElement;
+  while (cur && cur !== boundary) {
+    ancestors.add(cur);
+    cur = cur.parentElement;
+  }
+
+  cur = b.parentElement;
+  while (cur && cur !== boundary) {
+    if (ancestors.has(cur) && cur instanceof HTMLElement) return cur;
+    cur = cur.parentElement;
+  }
+  return null;
+};
+
+/** 팔로우·구독·구독 선물 버튼들이 묶인 액션 행 컨테이너와 정렬 기준 버튼을 계산한다. */
 export const resolveButtonMountPoint = (
   followButton: HTMLButtonElement,
-): { parent: HTMLElement; afterNode: Element } | null => {
+): { parent: HTMLElement; alignTarget: HTMLButtonElement | null } | null => {
+  const scope = getChannelScope();
+  const profileSection =
+    followButton.closest('[class*="channel_profile"], [class*="_profile_"], [class*="_information_"], section') ??
+    scope;
+  const giftButton = findChannelGiftButton(profileSection);
+
+  if (giftButton && scope) {
+    const lca = findLowestCommonAncestor(followButton, giftButton, scope);
+    if (lca && lca.querySelectorAll('button').length <= 8) {
+      return { parent: lca, alignTarget: giftButton };
+    }
+  }
+
   const directParent = followButton.parentElement;
   if (!directParent) return null;
 
-  const directButtonCount = directParent.querySelectorAll('button').length;
-  if (directButtonCount >= 2) {
-    return { parent: directParent, afterNode: followButton };
+  if (directParent.querySelectorAll('button').length >= 2) {
+    return { parent: directParent, alignTarget: giftButton ?? followButton };
   }
 
-  // React 가 개별 버튼을 래퍼 div 로 감싼 경우, 형제 버튼들이 모인 상위 줄에 삽입한다.
+  // React 가 개별 버튼을 래퍼 div 로 감싼 경우, 형제 버튼들이 모인 상위 줄을 사용한다.
   const grandParent = directParent.parentElement;
   if (grandParent && grandParent.querySelectorAll('button').length >= 2) {
-    return { parent: grandParent, afterNode: directParent };
+    return { parent: grandParent, alignTarget: giftButton ?? followButton };
   }
 
-  return { parent: directParent, afterNode: followButton };
+  return { parent: directParent, alignTarget: giftButton ?? followButton };
+};
+
+const clearHostAttributes = (): void => {
+  document.querySelectorAll(`[${OFFLINE_LIVE_HOST_ATTR}]`).forEach(el => {
+    el.removeAttribute(OFFLINE_LIVE_HOST_ATTR);
+  });
 };
 
 export const removeOfflineLiveButton = (): void => {
+  document.getElementById(OFFLINE_LIVE_BTN_ROW_ID)?.remove();
   document.getElementById(OFFLINE_LIVE_BTN_ID)?.remove();
+  clearHostAttributes();
+};
+
+const alignRowUnderTarget = (row: HTMLElement, host: HTMLElement, targetButton: HTMLButtonElement | null): void => {
+  if (!targetButton) {
+    row.style.paddingRight = '';
+    return;
+  }
+
+  const hostRect = host.getBoundingClientRect();
+  const targetRect = targetButton.getBoundingClientRect();
+  if (hostRect.width <= 0 || targetRect.width <= 0) {
+    row.style.paddingRight = '';
+    return;
+  }
+
+  const rightOffset = Math.round(hostRect.right - targetRect.right);
+  row.style.paddingRight = rightOffset > 2 ? `${rightOffset}px` : '';
 };
 
 const createOfflineLiveButton = (channelId: string): HTMLAnchorElement => {
@@ -188,20 +292,34 @@ const mountOfflineLiveButton = (channelId: string): void => {
   const mountPoint = resolveButtonMountPoint(followButton);
   if (!mountPoint) return;
 
-  const existing = document.getElementById(OFFLINE_LIVE_BTN_ID);
+  const existingRow = document.getElementById(OFFLINE_LIVE_BTN_ROW_ID);
+  const existingBtn = document.getElementById(OFFLINE_LIVE_BTN_ID);
   if (
-    existing instanceof HTMLAnchorElement &&
-    existing.dataset.channelId === channelId &&
-    mountPoint.parent.contains(existing) &&
-    mountPoint.afterNode.nextElementSibling === existing
+    existingRow &&
+    existingBtn instanceof HTMLAnchorElement &&
+    existingBtn.dataset.channelId === channelId &&
+    existingRow.contains(existingBtn) &&
+    existingRow.parentElement === mountPoint.parent &&
+    mountPoint.parent.lastElementChild === existingRow
   ) {
+    mountPoint.parent.setAttribute(OFFLINE_LIVE_HOST_ATTR, 'true');
+    alignRowUnderTarget(existingRow, mountPoint.parent, mountPoint.alignTarget);
     return;
   }
 
-  existing?.remove();
+  removeOfflineLiveButton();
   ensureStyle();
+
+  const row = document.createElement('div');
+  row.id = OFFLINE_LIVE_BTN_ROW_ID;
+  row.dataset.channelId = channelId;
+
   const button = createOfflineLiveButton(channelId);
-  mountPoint.afterNode.insertAdjacentElement('afterend', button);
+  row.appendChild(button);
+
+  mountPoint.parent.setAttribute(OFFLINE_LIVE_HOST_ATTR, 'true');
+  mountPoint.parent.appendChild(row);
+  alignRowUnderTarget(row, mountPoint.parent, mountPoint.alignTarget);
 };
 
 const fetchChannelStatusWithCache = (channelId: string): Promise<boolean | null> => {
@@ -245,9 +363,9 @@ export const refreshOfflineLiveButton = (): void => {
     return;
   }
 
-  const existing = document.getElementById(OFFLINE_LIVE_BTN_ID);
-  if (existing && existing.getAttribute('data-channel-id') !== channelId) {
-    existing.remove();
+  const existingBtn = document.getElementById(OFFLINE_LIVE_BTN_ID);
+  if (existingBtn && existingBtn.getAttribute('data-channel-id') !== channelId) {
+    removeOfflineLiveButton();
   }
 
   const cached = getFreshCachedStatus(channelId);

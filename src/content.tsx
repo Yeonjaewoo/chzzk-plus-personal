@@ -27,7 +27,12 @@ import { initChatCollector } from './feature/chatCollector';
 import { initBlindRestore } from './feature/blindRestore';
 import { initScrollRestore, refreshScrollRestore } from './feature/scrollRestore';
 import { initMultiview, onMultiviewRouteChange } from './feature/multiview';
-import { initOfflineLiveButton, OFFLINE_LIVE_BTN_ID, refreshOfflineLiveButton } from './feature/offlineLiveButton';
+import {
+  initOfflineLiveButton,
+  OFFLINE_LIVE_BTN_ID,
+  OFFLINE_LIVE_BTN_ROW_ID,
+  refreshOfflineLiveButton,
+} from './feature/offlineLiveButton';
 
 /**
  * MAIN world(페이지 컨텍스트)에서 동작하는 inject.js 를 주입한다.
@@ -142,6 +147,7 @@ const isIgnoredMutationTarget = (target: Node): boolean => {
         '#czp-collector-header-btn-wrap',
         '.czp-collector-panel',
         '#czp-mv-toggle-btn',
+        `#${OFFLINE_LIVE_BTN_ROW_ID}`,
         `#${OFFLINE_LIVE_BTN_ID}`,
         '.czp-mv-cell',
         '.czp-mv-empty',

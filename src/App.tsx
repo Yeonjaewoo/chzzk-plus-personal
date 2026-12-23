@@ -543,7 +543,7 @@ function App({ showSidePanelButton = false }: AppProps) {
             <Checkbox id={OFFLINE_LIVE_BUTTON_ENABLE}>
               <div className="menu">
                 <p className="menu-title">오프라인 방송창 이동 버튼</p>
-                <p className="menu-desc">방송 중이 아닌 채널 홈의 팔로우 버튼 옆에 방송창 이동 버튼을 표시합니다</p>
+                <p className="menu-desc">방송 중이 아닌 채널 홈의 구독 선물 버튼 아래에 방송창 이동 버튼을 표시합니다</p>
               </div>
             </Checkbox>
 
