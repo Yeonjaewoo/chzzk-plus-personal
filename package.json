@@ -1,7 +1,7 @@
 {
   "name": "cheese-plus",
   "private": true,
-  "version": "2.10.10",
+  "version": "2.10.11",
   "type": "module",
   "scripts": {
     "test": "vitest run",

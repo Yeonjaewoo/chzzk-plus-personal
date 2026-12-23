@@ -14,6 +14,9 @@ export const FOLLOWING_REFRESH_ENABLE = 'czp-following-refresh';
 export const FOLLOWING_AUTO_EXPAND = 'czp-following-auto-expand';
 export const FOLLOWING_HIDE_OFFLINE = 'czp-following-hide-offline';
 
+// 채널 홈 오프라인 방송창 이동 버튼
+export const OFFLINE_LIVE_BUTTON_ENABLE = 'czp-offline-live-button';
+
 export const FAST_BUTTON = 'czp-fast-btn';
 export const PIP_BUTTON = 'czp-pip-btn';
 export const AUDIO_COMPRESSOR = 'czp-compressor-btn';

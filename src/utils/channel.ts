@@ -11,6 +11,22 @@ export const getChannelIDByUrl = (url: string) => {
   return '';
 };
 
+export const getChannelLiveStatus = async (channelId: string): Promise<boolean | null> => {
+  if (!/^[0-9a-f]{32}$/i.test(channelId)) return null;
+  try {
+    const res = await fetch(`https://api.chzzk.naver.com/service/v1/channels/${channelId}`, {
+      credentials: 'include',
+    });
+    if (!res.ok) throw new Error(`HTTP error! Status: ${res.status}`);
+
+    const data = await res.json();
+    const openLive = data?.content?.openLive;
+    return typeof openLive === 'boolean' ? openLive : null;
+  } catch {
+    return null;
+  }
+};
+
 export const getChannelOpenLive = async (channelId: string) => {
   try {
     const res = await fetch(`https://api.chzzk.naver.com/service/v1/channels/${channelId}`);

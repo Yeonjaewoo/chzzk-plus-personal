@@ -10,7 +10,7 @@
 
 - **프로젝트**: 치지직 플러스(`cheese-plus`) 개인 포크 (**비배포·개인용**)
 - **저장소**: `https://github.com/Yeonjaewoo/chzzk-plus-personal` (private)
-- **기준/현재 버전**: 업스트림 v2.0.8 → **현재 v2.10.10** (`wheelVolume`의 `<input type="range" max="1">` 기본 `step=1` 반올림으로 절반(50%)에서 100%로 고정되던 버그 수정)
+- **기준/현재 버전**: 업스트림 v2.0.8 → **현재 v2.10.11** (채널 홈 오프라인 방송창 이동 버튼 추가)
 - **외부 참조**: `reference/` 폴더에 4대 참조군(올인원 1.5.1, 리뉴얼 1.0.0, 라이트 `reference/lite/`, 커스텀 `reference/custom/`) 코드 보관 중 (.gitignore)
 
 ---
@@ -88,7 +88,8 @@
 | **v2.10.7** | `ccabc60` | 멀티뷰 `+` 채널 추가 목록 UI 확대(3안): 팝오버 폭 `390px`·목록 높이 `290px`·2열 그리드·28px 프로필·다크 스크롤바 적용 및 `1+3`/`1+5`/`1+7` 가장자리 잘림 방지(`align-left`/`align-right`/`up`) |
 | **v2.10.8** | `18b5e45` | 외부 임베드 클립 휠 음량 조절 지원: `embed-wheel.js` 정적 IIFE 번들(`*://chzzk.naver.com/embed/*`, `*://chzzk.naver.com/clips/*`, `all_frames: true`) 추가로 타 사이트 iframe 내 동적 import 차단 없이 `wheelVolume.ts` 구동 및 음소거 버튼·클립 컨테이너 폴백 선택자 보강 |
 | **v2.10.9** | `d44c269` | 클립/임베드 음량 노멀라이제이션(`_solLoudness`) 비율 보정: 슬라이더 UI 비율(`readSliderUiFraction`) 대비 실제 `video.volume` 스케일을 추적해 마우스 최대(예: 65%)에서 100%로 일치시키고 슬라이더 핸들 UI 바 이탈 차단 |
-| **v2.10.10** | - | `wheelVolume` 절반(50%)에서 100%로 오인되던 버그 수정: HTML5 `<input class="pzp-ui-slider__aria-range" max="1">`의 기본 `step=1`로 0.5 이상이 `"1"`로 양자화되는 문제를 회피해 `.pzp-ui-slider__handler-wrap` 위치(`%`)와 `aria-valuenow`만 읽도록 `readSliderUiFraction()` 수정 |
+| **v2.10.10** | `d397229` | `wheelVolume` 절반(50%)에서 100%로 오인되던 버그 수정: HTML5 `<input class="pzp-ui-slider__aria-range" max="1">`의 기본 `step=1`로 0.5 이상이 `"1"`로 양자화되는 문제를 회피해 `.pzp-ui-slider__handler-wrap` 위치(`%`)와 `aria-valuenow`만 읽도록 `readSliderUiFraction()` 수정 |
+| **v2.10.11** | - | 채널 홈 오프라인 방송창 이동 버튼 추가: 방송 중이 아닌 채널 홈(`chzzk.naver.com/<channelId>`) 팔로우 버튼 옆에 현재 탭으로 `/live/<channelId>`로 이동하는 `방송창 이동` 버튼 추가 (`OFFLINE_LIVE_BUTTON_ENABLE`, 기본 ON, `liveNewTab` 예외 처리 포함) |
 
 ---
 

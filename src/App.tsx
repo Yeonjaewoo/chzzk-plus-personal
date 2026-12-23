@@ -68,6 +68,7 @@ import {
   MULTIVIEW_GRID_SIZE,
   MULTIVIEW_SUB_QUALITY,
   MULTIVIEW_SUB_QUALITY_OPTIONS,
+  OFFLINE_LIVE_BUTTON_ENABLE,
   ONLIVE_REFRESH,
   PIP_BUTTON,
   POWER_COLLECT_ENABLE,
@@ -536,6 +537,13 @@ function App({ showSidePanelButton = false }: AppProps) {
               <div className="menu">
                 <p className="menu-title">오프라인 채널 숨기기</p>
                 <p className="menu-desc">팔로잉 목록에서 방송 중이 아닌 채널을 숨깁니다</p>
+              </div>
+            </Checkbox>
+
+            <Checkbox id={OFFLINE_LIVE_BUTTON_ENABLE}>
+              <div className="menu">
+                <p className="menu-title">오프라인 방송창 이동 버튼</p>
+                <p className="menu-desc">방송 중이 아닌 채널 홈의 팔로우 버튼 옆에 방송창 이동 버튼을 표시합니다</p>
               </div>
             </Checkbox>
 

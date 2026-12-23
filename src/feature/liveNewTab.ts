@@ -23,6 +23,7 @@ const onClick = (e: MouseEvent): void => {
   const target = e.target as HTMLElement | null;
   const anchor = target?.closest?.('a');
   if (!anchor) return;
+  if (anchor.dataset.czpSameTab === 'true') return;
 
   const href = anchor.getAttribute('href') || '';
   if (!href.includes('/live/')) return;

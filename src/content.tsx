@@ -6,6 +6,7 @@ import { LAYOUT_WRAP } from './constants/class';
 import { CONTENT_READY_MESSAGE } from './constants/update';
 import { editLiveListPage } from './page/lives';
 import { editCategoryPage } from './page/category';
+import { editChannelPage } from './page/channel';
 import { waitingElement } from './utils/dom';
 import { initVideoFilter } from './feature/videoFilter';
 import { initLiveNewTab } from './feature/liveNewTab';
@@ -26,6 +27,7 @@ import { initChatCollector } from './feature/chatCollector';
 import { initBlindRestore } from './feature/blindRestore';
 import { initScrollRestore, refreshScrollRestore } from './feature/scrollRestore';
 import { initMultiview, onMultiviewRouteChange } from './feature/multiview';
+import { initOfflineLiveButton, OFFLINE_LIVE_BTN_ID, refreshOfflineLiveButton } from './feature/offlineLiveButton';
 
 /**
  * MAIN world(페이지 컨텍스트)에서 동작하는 inject.js 를 주입한다.
@@ -49,6 +51,7 @@ const applyPageEdits = () => {
   editLiveListPage();
   editCategoryPage();
   editVideoPage();
+  editChannelPage();
 };
 
 /**
@@ -92,6 +95,8 @@ const handleRouteChange = () => {
   refreshScrollRestore();
   // 비라이브 이동 또는 다른 채널 수동 이동 시 멀티뷰 정리
   onMultiviewRouteChange();
+  // 채널 홈이 아닌 페이지로 이동 시 오프라인 방송창 버튼 즉시 제거
+  refreshOfflineLiveButton();
   // 새 페이지 DOM 은 시간차로 그려지지만, self-healing 옵저버가 등장하는 대로 잡아준다.
   scheduleReconcile();
 };
@@ -137,6 +142,7 @@ const isIgnoredMutationTarget = (target: Node): boolean => {
         '#czp-collector-header-btn-wrap',
         '.czp-collector-panel',
         '#czp-mv-toggle-btn',
+        `#${OFFLINE_LIVE_BTN_ID}`,
         '.czp-mv-cell',
         '.czp-mv-empty',
         '.czp-mv-toolbar',
@@ -251,6 +257,7 @@ function installChildStyleObserver($layout: HTMLElement) {
   initBlindRestore();
   initScrollRestore();
   initMultiview();
+  initOfflineLiveButton();
   installRouteChangeObserver();
   installDocumentLayoutObserver();
   notifyContentReady();
