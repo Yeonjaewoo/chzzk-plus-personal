@@ -349,17 +349,17 @@ function App({ showSidePanelButton = false }: AppProps) {
           <h3 className="setting-sublabel">음향 및 영상 상세 조절</h3>
           <div className="menus">
             <details className="czp-settings-accordion">
-              <summary className="czp-settings-accordion-summary">사운드 압축기 (오디오 컴프레서 세밀 조작)</summary>
+              <summary className="czp-settings-accordion-summary">오디오 압축 (오디오 컴프레서 세밀 조작)</summary>
               <div className="czp-settings-accordion-body">
                 <Checkbox id={AUDIO_COMPRESSOR}>
                   <div className="menu">
-                    <p className="menu-title">사운드 압축 *</p>
+                    <p className="menu-title">오디오 압축 *</p>
                     <p className="menu-desc">높고 낮은 음압 간의 차이를 줄여 일정한 음량 수준을 유지</p>
                   </div>
                 </Checkbox>
                 <Checkbox id={AUDIO_COMPRESSOR_AUTO} className="depth-2">
                   <div className="menu">
-                    <p className="menu-title">사운드 압축 항상 자동 활성화 *</p>
+                    <p className="menu-title">오디오 압축 항상 자동 활성화 *</p>
                     <p className="menu-desc">새 라이브 진입 시 자동으로 켜짐</p>
                   </div>
                 </Checkbox>
