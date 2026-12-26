@@ -7,21 +7,37 @@ import { CHAT_NAME_COLOR_DEFAULT, CHAT_TEXT_COLOR_DEFAULT } from '../constants/c
 import { SIDEBAR } from '../constants/class';
 import { findFollowingRefreshButton } from '../utils/sidebar';
 
+const FOLLOWING_REFRESH_INTERVAL_MS = 30_000;
+
 let refresher: number | undefined;
 let refresherInitialized = false;
 
-/** 팔로잉 자동 새로고침 타이머 (한 번만 설정). */
+const syncFollowingRefresher = (enabled: boolean): void => {
+  if (refresher !== undefined) {
+    window.clearInterval(refresher);
+    refresher = undefined;
+  }
+
+  if (!enabled) return;
+
+  refresher = window.setInterval(() => {
+    const $refreshBtn = findFollowingRefreshButton();
+    $refreshBtn?.click();
+  }, FOLLOWING_REFRESH_INTERVAL_MS);
+};
+
+/** 팔로잉 자동 새로고침 타이머 (30초 간격, 설정 변경 즉시 반영). */
 const setupFollowingRefresher = (): void => {
   if (refresherInitialized) return;
+  refresherInitialized = true;
 
   chrome.storage.local.get(FOLLOWING_REFRESH_ENABLE, res => {
-    if (!res[FOLLOWING_REFRESH_ENABLE]) return;
-    refresherInitialized = true;
-    clearInterval(refresher);
-    refresher = setInterval(() => {
-      const $refreshBtn = findFollowingRefreshButton();
-      $refreshBtn?.click();
-    }, 1000 * 10);
+    syncFollowingRefresher(Boolean(res[FOLLOWING_REFRESH_ENABLE]));
+  });
+
+  chrome.storage.onChanged.addListener(changes => {
+    if (!(FOLLOWING_REFRESH_ENABLE in changes)) return;
+    syncFollowingRefresher(Boolean(changes[FOLLOWING_REFRESH_ENABLE].newValue));
   });
 };
 

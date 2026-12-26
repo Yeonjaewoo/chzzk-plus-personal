@@ -92,7 +92,7 @@
 | **v2.10.11** | `010c0cd` | 채널 홈 오프라인 방송창 이동 버튼 추가: 방송 중이 아닌 채널 홈(`chzzk.naver.com/<channelId>`) 팔로우 버튼 옆에 현재 탭으로 `/live/<channelId>`로 이동하는 `방송창 이동` 버튼 추가 (`OFFLINE_LIVE_BUTTON_ENABLE`, 기본 ON, `liveNewTab` 예외 처리 포함) |
 | **v2.10.12** | `1a8394c` | 오프라인 방송창 이동 버튼 위치 조정: 팔로우 옆 같은 줄 대신 액션 행을 `flex-wrap`으로 전환하고 다음 줄(`#czp-offline-live-btn-row`)의 `구독 선물` 버튼 아래 우측 정렬로 배치 |
 | **v2.10.13** | `a700023` | 오프라인 방송창 이동 버튼 줄바꿈 부작용 수정: CHZZK 프로필 flex 컨테이너에 `flex-wrap: wrap`을 걸지 않고 `position: absolute`로 `구독 선물` 버튼 바로 아래(8px 간격, 우측 끝 정렬)에 고정 배치 및 `ResizeObserver`/`resize` 추종 |
-| **v2.10.14** | - | 오디오 압축 자동 활성화 버그 수정 및 명칭 통일: 방송 이동/비디오 교체 시 이전 `active=true`만 남아 새 `<video>`에 그래프가 연결되지 않던 문제 해결(`isActiveForCurrentVideo`, `loadeddata`/`play` 재연결, `suspended` capture 제스처 resume), 설정 화면의 `사운드 압축`/`사운드 압축기` 문구를 `오디오 압축`으로 통일 |
+| **v2.10.14** | - | 오디오 압축 자동 활성화 버그 수정 및 명칭 통일 + 팔로우 자동 새로고침 30초 조정: 방송 이동/비디오 교체 시 이전 `active=true`만 남아 새 `<video>`에 그래프가 연결되지 않던 문제 해결(`isAudioCompressorActiveForCurrentVideo`, `loadeddata`/`play` 재연결, `suspended` capture 제스처 resume), 설정 화면의 `사운드 압축`/`사운드 압축기` 문구를 `오디오 압축`으로 통일, 팔로우 채널 자동 새로고침 주기를 10초→30초로 변경 및 설정 변경 즉시 반영 |
 
 ---
 
