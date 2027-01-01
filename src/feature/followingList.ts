@@ -21,6 +21,13 @@ import {
 export const FOLLOWING_OFFLINE_ATTR = 'data-czp-offline';
 const STYLE_ID = 'czp-following-style';
 const APPLY_DEBOUNCE = 50;
+const EXPAND_COOLDOWN_MS = 1500;
+
+interface NavExpandState {
+  clickedAt: number;
+  itemCountBefore: number;
+  peakItemCount: number;
+}
 
 export interface FollowingListOptions {
   autoExpand: boolean;
@@ -34,8 +41,11 @@ let observedSidebar: HTMLElement | null = null;
 let observer: MutationObserver | null = null;
 let applyTimer: number | undefined;
 
-// 이미 펼친 '더보기' 버튼. 사이드바가 다시 그려져 새 엘리먼트가 생기면 다시 한 번 누른다.
+// 이미 펼친 '더보기' 버튼과 nav 별 확장 상태.
+// - 같은 버튼 노드는 다시 누르지 않는다(수동 접기 존중).
+// - React 가 버튼 노드를 갈아끼우더라도 같은 nav 에 연속 클릭(펼침↔접힘 반복)이 나지 않게 쿨다운·성공 여부를 검증한다.
 const expandedMoreButtons = new WeakSet<Element>();
+const navExpandState = new WeakMap<Element, NavExpandState>();
 
 const ensureStyle = (): void => {
   if (document.getElementById(STYLE_ID)) return;
@@ -52,12 +62,41 @@ const clearOfflineMarkers = (): void => {
   });
 };
 
+const syncNavPeakCount = (followingNav: HTMLElement, currentCount: number): NavExpandState | undefined => {
+  const prev = navExpandState.get(followingNav);
+  if (prev && currentCount > prev.peakItemCount) {
+    prev.peakItemCount = currentCount;
+  }
+  return prev;
+};
+
 const expandFollowing = (): void => {
+  const followingNav = findFollowingNav();
+  if (!followingNav) return;
+
+  const currentCount = getFollowingChannelItems(followingNav).length;
+  const prev = syncNavPeakCount(followingNav, currentCount);
+
   const moreButton = findFollowingMoreButton();
   if (!moreButton || expandedMoreButtons.has(moreButton)) return;
   if (moreButton.getAttribute('aria-expanded') === 'true') return;
 
+  const now = Date.now();
+  if (prev) {
+    if (now - prev.clickedAt < EXPAND_COOLDOWN_MS) return;
+
+    const didExpand = prev.peakItemCount > prev.itemCountBefore;
+    const wasReset = didExpand && currentCount < prev.peakItemCount;
+    // 이전 클릭으로 항목이 늘지 않았거나 아직 펼쳐진 상태면 같은 nav 에서 다시 누르지 않는다.
+    if (!wasReset) return;
+  }
+
   expandedMoreButtons.add(moreButton);
+  navExpandState.set(followingNav, {
+    clickedAt: now,
+    itemCountBefore: currentCount,
+    peakItemCount: currentCount,
+  });
   moreButton.click();
 };
 

@@ -77,14 +77,47 @@ export const findFollowingNav = (): HTMLElement | null => {
   );
 };
 
+const MORE_BUTTON_LABELS = ['더보기', 'more'];
+const EXCLUDED_MORE_BUTTON_LABELS = [
+  '접기',
+  '접힘',
+  '펼치기',
+  '펼쳐짐',
+  '전체보기',
+  '새로고침',
+  'refresh',
+  'collapse',
+  'fold',
+  'less',
+];
+
+const isExcludedMoreButton = (button: HTMLButtonElement): boolean => {
+  const label = normalizeText(button.getAttribute('aria-label')).toLowerCase();
+  const text = normalizeText(button.textContent).toLowerCase();
+  return EXCLUDED_MORE_BUTTON_LABELS.some(word => label.includes(word) || text.includes(word));
+};
+
 export const findFollowingMoreButton = (): HTMLButtonElement | null => {
   const followingNav = findFollowingNav();
   if (!followingNav) return null;
 
-  const collapsedButtons = Array.from(
-    followingNav.querySelectorAll<HTMLButtonElement>('button[aria-expanded="false"]'),
+  const candidates = Array.from(followingNav.querySelectorAll<HTMLButtonElement>('button')).filter(button => {
+    if (button.getAttribute('aria-expanded') === 'true') return false;
+    return !isExcludedMoreButton(button);
+  });
+
+  const byLabel = candidates.find(button => {
+    const label = normalizeText(button.getAttribute('aria-label')).toLowerCase();
+    const text = normalizeText(button.textContent).toLowerCase();
+    return MORE_BUTTON_LABELS.some(candidate => label.includes(candidate) || text.includes(candidate));
+  });
+  if (byLabel) return byLabel;
+
+  return (
+    candidates.find(button => {
+      return button.getAttribute('aria-expanded') === 'false' && (button.className || '').includes('_more_button_');
+    }) ?? null
   );
-  return findButtonByLabels(followingNav, ['더보기', 'more']) ?? collapsedButtons[collapsedButtons.length - 1] ?? null;
 };
 
 export const findFollowingRefreshButton = (): HTMLButtonElement | null => {
